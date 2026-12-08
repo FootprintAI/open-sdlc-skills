@@ -37,7 +37,8 @@ deploy and environment skills assume Containarium.
 | **Software Architect** | [`/architect-design`](architect/design.md) | Designs (or reviews) the technical solution. Opinionated stack — Docker, protobuf/gRPC + grpc-gateway, Next.js/React/Tailwind — across three sanctioned languages picked per component and justified in the doc: **Go** for services and CLIs, **Python** for ML/data (where the ecosystem *is* the reason), **TypeScript** for the browser and IO-bound backends. Test-driven design, with every boundary typed *and type-checked in CI* (`go vet` / `mypy --strict` / `tsc --noEmit`; Pydantic and zod parsing external input). Writes the design doc to `docs/architecture/`. |
 | **Project Manager** | [`/pm-sprint-delivery`](pm/sprint-delivery.md) | Plans and coordinates weekly sprints. Prioritizes "make the flow work first, optimize next phase"; coordinates everything on a GitHub umbrella issue with linked child issues and weekly progress updates. |
 | **Scrum Master** | [`/scrum-master`](scrum/master.md) | Facilitates a sprint that's already running. Rebuilds the board from *evidence* — commits, PRs, CI runs, claim timestamps — rather than status labels, then sorts it by how long each thing has been still. Names every impediment with a type, an owner, and an age (review starvation, stalled claim, broken CI, missing decision), enforces WIP limits, posts the standup on the umbrella issue, and runs the retro at cycle close. Owns *momentum* — never scope, code, or review verdicts. |
-| **Team (automated cycle)** | [`/team-sprint-cycle`](team/sprint-cycle.md) | Runs a whole cycle end to end and enforces every hand-off: the PM stage scopes (umbrella + flow-first child issues), engineers implement each scoped issue in its own git worktree under a routed model tier (`model:*` label + rationale), DevOps releases merged work to dev, and once the cycle closes the release manager cuts the release. Escalates the model tier on stalls, never downgrades. Pair with `/loop` for a self-running cycle. |
+| **Team (automated cycle)** | [`/team-sprint-cycle`](team/sprint-cycle.md) | Runs a whole cycle end to end and enforces every hand-off: the PM stage scopes (umbrella + flow-first child issues), engineers implement each scoped issue in its own git worktree under a routed model tier (`model:*` label + rationale), DevOps releases merged work to dev, and once the cycle closes the release manager cuts the release. One invocation works through every ready scoped issue, a few at a time, and stops with one report when what is left is waiting on review, a merge or a decision. Escalates the model tier on stalls, never downgrades; never reviews or merges. Pair with `/loop` for a self-running cycle. |
+| **Team (sprint to merged)** | [`/team-sprint-run`](team/sprint-run.md) | Takes one **already-scoped sprint by number** (`#57`, or the week in its title) and drives it to a close in one run. First the gate: every open question on the umbrella, plus the run's own (can an agent merge here? is there CI?), asked in one message and answered by the human. Then the loop, in dependency order: an engineer agent per issue (`/engineer-implement`), a **Fable reviewer in a fresh context** per PR (`/reviewer-pr`), findings and red CI sent back for a bounded number of fix rounds, and each PR landed under `/merge-steward`'s rules once it is approved on its head with CI green. Where branch protection needs an approval an agent cannot give, or the runtime refuses the merge, the PR stops at *ready to land* for a human — a Fable review is never a way around a gate. Parks what it cannot finish with an owner, resumes from the tracker on a re-run, and closes the umbrella only when every sub-issue is merged. Does not scope, deploy, release or verify. |
 | **Software Engineer** | [`/engineer-implement`](engineer/implement.md) | Claims the issue first — posts `${who}-${model} is starting processing it`, where `${who}` is the agent instance's own id, not the shared account it authenticates as, so parallel engineers stay distinguishable — then implements it test-first on the team stack, following the architecture design doc. Local runs are the inner loop; the full suite, lint, and typecheck are CI's gate on the pushed branch — and it opens the PR with CI pending and goes straight to the next issue; `/merge-steward` reads the checks and hands a red PR back for a `fix` pass. Delivers a small, reviewable PR linked to its issue. No scope creep, no drive-by refactors. |
 | **QA Tester** | [`/qa-unit-test`](qa/unit-test.md) | The fast lane: isolated, deterministic unit tests in Go/Python/TypeScript that mock underlying dependencies **only where a real object won't do** — real object > fake > stub > mock, and always at a seam you own, never a third party's internals. Classifies every dependency with a reason, proves each test can actually fail before trusting it, and runs green under `-race`/shuffle. |
 | **QA Tester** | [`/qa-integration-test`](qa/integration-test.md) | The real-dependency lane: Postgres, Redis, Kafka, MinIO launched in throwaway containers via **Docker or rootless Podman** (Testcontainers or compose), pinned to the versions production runs. Random ports, readiness polling instead of sleeps, real migrations, per-test isolation, guaranteed teardown — and container logs as CI artifacts when it goes red. Its own CI lane, so the unit suite stays fast. |
@@ -101,6 +102,9 @@ cycle closes → retro → next PRD (waterfall in the small, iterative in the la
 `/team-sprint-cycle` automates the PM → engineer → DevOps → release lane of
 that chain in one command. `/scrum-master` is its counterpart: the cycle
 skill makes work *happen*, the scrum master finds out why it *stopped*.
+`/team-sprint-run` is the lane the cycle leaves to other roles — engineer
+→ reviewer → merge steward — run as one loop over a single scoped sprint
+until its PRs are landed.
 
 The chain is deliberate: the PRD's MVP journey becomes the architect's core
 flow, the sprint's Phase 1, and finally QA's happy path — **one journey,
@@ -243,6 +247,16 @@ Or hand the middle of the cycle to the automation:
 /loop 30m /merge-steward run                # ...and land what reviewers approve
 ```
 
+Or, for a sprint that is already scoped, have it built, reviewed and
+landed in one run — you answer its open questions at the start and read
+what it parked at the end:
+
+```
+/team-sprint-run plan 57                    # the questions, the order, whether it can merge here
+/team-sprint-run 57                         # gate → implement → Fable review → fix → merge → close
+/team-sprint-cycle deploy                   # ...then back to the cycle: dev deploy → release → verify
+```
+
 ### Tips
 
 - **Lost? Run `/coordinator-status`** — or `/coordinator-sync` when it is
@@ -264,6 +278,11 @@ Or hand the middle of the cycle to the automation:
   does goes back to `/reviewer-pr` for that resolution only. A red default
   branch stops every merge until it is green again. Put `merge-hold` on a
   PR to keep it out of the queue.
+- **`/team-sprint-cycle` or `/team-sprint-run`?** The cycle scopes a
+  sprint, opens its PRs, and later deploys, releases and verifies; it
+  never reviews or merges. The run takes a scoped sprint and does the
+  part in between — implement, Fable review, fix, merge — in one sitting.
+  Don't point both at one umbrella at the same time.
 - **Prod is never automatic.** `/team-sprint-cycle` stops at dev. Ship to
   prod yourself with `/devops-deploy <service> to prod`, which names the
   exact commit and waits for your confirmation.
@@ -293,6 +312,8 @@ Or hand the middle of the cycle to the automation:
   would otherwise assume. `/loop /team-sprint-cycle` won't start while
   any is unanswered, and a question found mid-run parks that issue and
   moves on — the loop never stalls on a human and never answers for one.
+  `/team-sprint-run` asks the same rows at its own gate, in one message,
+  whether or not it runs under a loop.
   Unanswered past two days, `/scrum-master` escalates it as a missing
   decision; past five, it's a scope call.
 - **Stale docs are detected, not noticed.** `/writer-docs` keeps a

@@ -1,6 +1,6 @@
 ---
 name: "Team: Sprint Cycle"
-description: Drive a complete sprint cycle end to end by chaining five roles and enforcing the hand-off between them. A project manager scopes the sprint first (umbrella issue + prioritized, flow-first child issues, per the /pm-sprint-delivery contract), engineers automatically implement every scoped issue (each routed to a Claude model tier — model:sonnet / model:opus / model:fable label + rationale — implemented one worktree per issue under that model via the /engineer-implement contract), DevOps releases the cycle's merged work to the dev environment via the /devops-deploy contract, once the PM closes the cycle on a green dev deploy a release manager cuts the release — tag on the codebase and GitHub, release notes, and the release image build workflow triggered once — via the /release-cut contract, and QA then verifies the cycle's needs-verification issues in one batched post-release pass against that released version via /release-verify → /qa-sprint-verify; a failure ships as the next patch release, never a moved tag. Pair with /loop for a self-running cycle — which refuses to start while the umbrella has open questions a human hasn't answered, and parks (never guesses) any question found mid-run.
+description: Drive a complete sprint cycle end to end by chaining five roles and enforcing the hand-off between them. A project manager scopes the sprint first (umbrella issue + prioritized, flow-first child issues, per the /pm-sprint-delivery contract), engineers automatically implement every scoped issue (each routed to a Claude model tier — model:sonnet / model:opus / model:fable label + rationale — implemented one worktree per issue under that model via the /engineer-implement contract; one invocation works through every ready issue in dependency order, a few at a time, and ends with a report when what is left is waiting on review, a merge or a decision — it never merges; /team-sprint-run is the review-and-merge loop for a scoped sprint), DevOps releases the cycle's merged work to the dev environment via the /devops-deploy contract, once the PM closes the cycle on a green dev deploy a release manager cuts the release — tag on the codebase and GitHub, release notes, and the release image build workflow triggered once — via the /release-cut contract, and QA then verifies the cycle's needs-verification issues in one batched post-release pass against that released version via /release-verify → /qa-sprint-verify; a failure ships as the next patch release, never a moved tag. Pair with /loop for a self-running cycle — which refuses to start while the umbrella has open questions a human hasn't answered, and parks (never guesses) any question found mid-run.
 category: Team
 tags: [team, sprint, pm, engineer, devops, qa, verification, release, umbrella-issue, model-routing, worktree, deploy, tag, loop]
 ---
@@ -13,7 +13,10 @@ each hand-off actually happens.
 
 This skill *runs* a cycle. To diagnose one that has stopped moving — stalled
 claims, starved reviews, WIP sprawl — use `/scrum-master`, which watches the
-board and routes impediments without touching the work.
+board and routes impediments without touching the work. This skill opens
+PRs and never reviews or merges them: to have a scoped sprint's PRs
+reviewed, fixed and landed in one run, use `/team-sprint-run <sprint>`,
+then come back here for `deploy`, `release` and `verify`.
 
 Run a **complete sprint cycle** as five chained roles with a hard hand-off
 between each:
@@ -70,16 +73,34 @@ the merge and the post-release pass the issue is **shipped, awaiting
 verification** — the umbrella shows it as that, not as blocked and not as
 done.
 
-**Input**: Run bare (`/team-sprint-cycle`) to advance the cycle one step —
-each invocation does the next thing the cycle needs: scope it if there is
-no open sprint, implement the next scoped items if there is, deploy to dev
-once the scope's PRs are merged, close it once dev is green, cut the
-release, then run the post-release verification pass on that tag.
+**Input**: Run bare (`/team-sprint-cycle`) to advance the cycle as far
+as it can go without a human or another role — each invocation does the
+next thing the cycle needs, and keeps going while the next thing is its
+own: scope it if there is no open sprint, then implement **every** ready
+scoped issue (not one — step 3 runs until nothing is left that it can
+start), deploy to dev once the scope's PRs are merged, close it once dev
+is green, cut the release, then run the post-release verification pass
+on that tag. It stops, with a report, where the work passes to someone
+else: PRs waiting on review and merge, a decision, a confirmation.
+
+**Ask once per invocation.** Whatever this invocation will need from the
+human — the scope confirmation (step 1), the umbrella's open questions
+with their defaults, a readiness gap — is collected first and asked in
+**one** message, before any implementation starts; it is not asked issue
+by issue as the work reaches each one. Anything found after that parks
+its issue (step 3) and is listed in the closing report, again as one
+batch. The release confirmation (step 8) stays its own question, asked
+when there is a version to confirm.
+
+
 Modes to jump to one stage: `scope` (PM stage only), `implement` (engineer
 stage only), `deploy` (DevOps stage only), `close` (PM close-out only),
 `release` (release manager stage only), `verify` (post-release pass
 only), `status` (report the umbrella's state). Optionally `--repo owner/name`, `--max N`
-implementations per invocation (default 2), `--env` for the dev/demo
+implementations running **at once** (default 2 — a concurrency limit,
+not a cap on how many issues one invocation gets through), `--issues N`
+to stop the engineer stage after starting N issues (default: no cap —
+all that are ready), `--env` for the dev/demo
 target (defaults to whatever `/devops-deploy` calls its non-prod rung —
 `dev` or `demo`), and `--auto-release` to let the release stage cut and
 publish without pausing for confirmation (off by default — see step 8).
@@ -217,7 +238,17 @@ underpowered.
 3. **Engineer stage — automatically implement the scoped issues**
 
    Work the umbrella's unchecked Phase 1 scope in dependency order
-   (unblockers first), up to `--max` per invocation. One issue = one
+   (unblockers first), `--max` at a time, **until no ready issue is
+   left**: when an implementation reports its PR open (or parks, or
+   stalls), re-read the scope and start the next ready issue in its
+   slot. The stage does not hand back to the human between issues. It
+   ends when every scoped issue is one of: PR open and waiting on review
+   or merge, parked on a question, stalled at `model:fable` (step 4),
+   claimed by someone else, or blocked by one of those with nothing to
+   stack on — or when `--issues` is reached — and then reports that
+   list once (step 5). A chain that has reached the engineer's WIP cap
+   of open PRs (`/engineer-implement` step 8) is *waiting on merge*, not
+   something to poll. One issue = one
    worktree = one branch = one PR; never in the main checkout, never two
    issues in one working copy:
 
@@ -232,7 +263,7 @@ underpowered.
      ```
 
    - Independent scoped issues may run in parallel (that is what the
-     worktrees are for), still capped at `--max`
+     worktrees are for), at most `--max` at once
    - The umbrella's **critical path** runs serially under one agent —
      the next link is started by the same agent instance once the
      previous link's PR is open, never fanned out link-by-link to
@@ -277,9 +308,10 @@ underpowered.
      the sprint's open PRs carrying a `/merge-steward` `CI red on
      <head>` (or unresolved-conflict) comment newer than the PR's last
      push, and dispatch `/engineer-implement fix <M>` for each under the
-     issue's routed model — counting against `--max` — before any new
-     issue is started. A second red hand-back on the same PR under the
-     same tier is a stall for step 4
+     issue's routed model — each taking one of the `--max` slots —
+     before any new issue is started, and again each time a slot frees
+     up. A second red hand-back on the same PR under the same tier is a
+     stall for step 4
    - **A question found mid-implementation parks the issue; it does not
      stall the loop.** When the engineer reports it would have to guess
      (criteria turn out untestable, the design doc is silent on a
@@ -290,9 +322,11 @@ underpowered.
      parked: waiting on a decision`), the branch is kept as evidence, the
      worktree is removed, and this stage **moves to the next ready
      issue**. It is not a stall (step 4 does not escalate the model tier
-     for it) and it is not a failure. A loop whose remaining issues are
-     all parked or done terminates cleanly, saying which are waiting and
-     on whom
+     for it) and it is not a failure, and it is not asked of the human
+     there and then: the parked questions go out together in this
+     invocation's report. A stage whose remaining issues are all parked,
+     waiting on merge or done terminates cleanly, saying which are
+     waiting and on whom
 
 4. **Escalate when an attempt stalls**
 
@@ -305,7 +339,8 @@ underpowered.
      label, and comment what stalled: "Escalating to `model:fable`: repro
      is nondeterministic, needs concurrency analysis"
    - Re-run step 3 for that issue under the new model, giving it the
-     stalled branch as context
+     stalled branch as context — in the same invocation, in the next
+     free slot; an escalation is not a reason to stop and ask
    - A stall at `model:fable` is not a model problem — comment findings
      on the issue, mark it 🔴 on the umbrella, flag it for a human or for
      `/architect-design`, and move on. Never silently retry forever
@@ -315,14 +350,17 @@ underpowered.
 
    - Tick Phase 1 checkboxes for issues whose PR merged; scope in
      newly-ready candidates (respecting the bulk guardrail)
-   - Post one progress comment per changed invocation:
+   - Post one progress comment per changed invocation — one, at the end
+     of the engineer stage, covering every issue it worked, not one per
+     issue:
 
      ```markdown
      ## Cycle update — <date>
 
      **Status:** 🟢/🟡/🔴
      **Merged:** #42 (PR #45)
-     **In review:** #43 → PR #46 (waiting on /reviewer-pr)
+     **In review:** #43 → PR #46 (waiting on /reviewer-pr — or run
+       `/team-sprint-run #<umbrella>` to review and land the lot)
      **CI pending / red:** #44 → PR #47 pending · #45 → PR #48 red, fix
        dispatched (`agent-9b2e-opus`)
      **In flight:** #41 (`model:fable`, escalated from opus — <why>)
@@ -592,7 +630,11 @@ answers.
   separate role, same as for a human team, and landing approved PRs is
   `/merge-steward`'s, run in its own loop
   (`/loop 30m /merge-steward run`). A cycle waiting on "the scope's PRs
-  merged" with approved PRs sitting unmerged is waiting on that loop
+  merged" with approved PRs sitting unmerged is waiting on that loop.
+  `/team-sprint-run` is the one command that does both for a scoped
+  sprint, under those two roles' rules; it is a separate invocation the
+  user types, never a stage of this skill, and the two never drive the
+  same umbrella at once
 - **Dev only, never prod.** This skill's DevOps stage deploys to the
   dev/demo rung exclusively, and the release manager stage only tags and
   triggers the image build — it does not deploy that image anywhere. A
@@ -617,11 +659,21 @@ answers.
   honored when the user set it explicitly for this run — never turned on
   by inference, and never carried forward from one loop to the next
   without the user having set it for that loop
-- Cap the blast radius: at most `--max` implementations per invocation
-  (default 2); scoping and routing may cover everything, implementation
-  may not
+- Bound the work in flight, not the work done: at most `--max`
+  implementations run at once (default 2), and the engineer stage keeps
+  going until no ready issue is left (or `--issues` is reached). The
+  blast radius is held by what each issue already carries — committed
+  scope, one worktree, one PR, the engineer's own WIP cap — and by this
+  skill never merging
+- **Don't hand back between issues.** A finished implementation, an
+  escalation, a parked question or a red hand-back is followed by the
+  next ready issue, not by a prompt. The human is asked once before the
+  work (scope confirmation, open questions) and told once after it;
+  the release confirmation is the only question asked later
 - A stalled fable-tier attempt gets flagged to humans, not retried in a
-  loop — every invocation must terminate
+  loop — every invocation must terminate: the engineer stage ends when
+  what is left is parked, stalled, or waiting on review or a merge, and
+  it never waits on CI, a reviewer or a merge to make more work ready
 - This skill runs the PM→engineer→DevOps(dev)→release→QA(post-release
   verify) lane of the waterfall; product definition, architecture, PR
   review, prod deploy, and QA remain their own roles' skills

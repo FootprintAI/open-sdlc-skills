@@ -1,6 +1,7 @@
 # Notice: every routed issue names its runtime
 
-**Applies to `/team-sprint-cycle` and `/engineer-implement`** — and anything
+**Applies to `/team-sprint-cycle`, `/team-sprint-run` and
+`/engineer-implement`** — and anything
 else that launches an agent to do an issue's work. The *runtime* is the agent
 CLI that does the work; the *model* is the tier inside it. They are routed
 independently.

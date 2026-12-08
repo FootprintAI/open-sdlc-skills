@@ -460,8 +460,9 @@ post a command from inside it.
      still warm, is minutes; the same fix three issues later is a
      re-investigation
    - **The WIP cap** — at most **2** of your PRs open and unmerged at once
-     (`--wip`, default 2; under `/team-sprint-cycle` its `--max` is the
-     cycle-wide cap on top of this). Why 2: one PR sitting in CI/review
+     (`--wip`, default 2; under `/team-sprint-cycle` or `/team-sprint-run`
+     their `--max` caps how many implementations run at once, on top of
+     this). Why 2: one PR sitting in CI/review
      while you build the next is the entire gain of not waiting; a third
      means a red result from two issues ago gets fixed cold, and hand-backs
      start arriving faster than you can turn them around. At the cap with

@@ -2,7 +2,7 @@
 
 **Applies to every skill that flags, merges, deploys, verifies or reports
 on a `needs-verification` item** — `/pm-sprint-delivery`,
-`/team-sprint-cycle`, `/engineer-implement`, `/reviewer-pr`,
+`/team-sprint-cycle`, `/team-sprint-run`, `/engineer-implement`, `/reviewer-pr`,
 `/merge-steward`, `/devops-deploy`, `/qa-sprint-verify`, `/release-cut`,
 `/release-verify`, `/scrum-master`,
 `/coordinator-status`, `/coordinator-sync`, and any skill that files a

@@ -219,11 +219,15 @@ called stale; default 3).
    For each *active* umbrella in portfolio order, while in-flight
    implementations across all repos < `--wip`: run that project's next
    automated step **once** — one `/team-sprint-cycle` tick, or a
-   `/devops-deploy teardown` whose gate the results already satisfy. Skip
+   `/devops-deploy teardown` whose gate the results already satisfy. A
+   tick's engineer stage works through every ready issue of that sprint,
+   so pass it `--max <headroom left under --wip>`: that is how many it
+   runs at once, and what keeps the global cap true. Skip
    any project whose gate is closed (its items are in the human bucket),
    any parked or stale umbrella, and anything touching prod. Append the
    outcome per project to the digest. Never a second tick in the same
-   run.
+   run, and never `/team-sprint-run`: it merges, and it starts with a
+   human at its gate — name it as the next command instead.
 
 6. **Report**
 
@@ -252,5 +256,5 @@ called stale; default 3).
   "no change" comments anywhere
 - This skill reconciles and maps — the per-project contracts
   (`/pm-sprint-delivery`, `/scrum-master`, `/coordinator-status`,
-  `/team-sprint-cycle`) define what each state means and remain the
+  `/team-sprint-cycle`, `/team-sprint-run`) define what each state means and remain the
   authority; this one applies them across the set

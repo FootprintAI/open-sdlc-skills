@@ -153,7 +153,7 @@ never carried into another run or inferred from an earlier one.
    | `needs-decision`, or a ❓ row | **parked: question** (step 4 or 7) |
    | Open PR, approved on its head, CI green on that head | land (5a) |
    | Open PR, CI red on its head, or changes requested on its head | fix round (5b) |
-   | Open PR, no verdict on its head | review (5c) — after a push, the new commits only |
+   | Open PR, no verdict on its head | review (5c) — after a push, a re-review from the last review record |
    | Open PR, checks pending | wait (5e) |
    | Live claim by a `${who}` this run did not spawn | **in progress elsewhere** — left alone |
    | Kept branch from an earlier parked or stalled attempt | implement (5d), with the branch as context |
@@ -234,7 +234,8 @@ never carried into another run or inferred from an earlier one.
    - `--rounds` is used up
    - the attempt stalls at `model:fable`
    - the engineer disputes a blocking finding rather than fixing it, or
-     the same finding comes back on two consecutive heads — that is a
+     the same finding (its id, still open in two consecutive review
+     records) comes back on two consecutive heads — that is a
      disagreement for a human, not a third round
    - the reviewer escalated to a human (security-sensitive, a
      design-doc disagreement, "not sure this is right")
@@ -242,15 +243,18 @@ never carried into another run or inferred from an earlier one.
    **c. Review what has a new head.** Spawn a reviewer under
    `model: fable`, in a fresh context and its own worktree, with exactly
    `/reviewer-pr <M>` and its own `${who}` — no engineer report, no
-   summary from you. It does not wait for green; its verdict and CI
+   summary from you, and no range: on a later round it finds the last
+   review record on the PR and reads what changed since, by its own
+   *Re-review* rules. It does not wait for green; its verdict and CI
    converge on the same head. It posts on the PR per its contract and
    does not merge. Where the tracker refuses an approving review from
    the account that opened the PR, it posts the same body as a comment
-   review, and the `**Verdict:**` line signed `<who>-fable`, naming the
-   head, is the record. When the PR was authored under `model:fable`
-   too, the review says so — same model, weaker independence. [should]
-   findings and nits never hold a merge; a [should] the engineer did not
-   take becomes a follow-up issue, filed by the reviewer.
+   review, and its `**Verdict:**` and `**Reviewed:**` lines — the head,
+   signed `<who>-fable` — are the record. When the PR was authored under
+   `model:fable` too, the review says so — same model, weaker
+   independence. [should] findings and nits never hold a merge; a
+   [should] the engineer did not take becomes a follow-up issue, filed
+   by the reviewer.
 
    **d. Implement what is ready.** Up to `--max` at once, one worktree
    per issue, each `/engineer-implement #<N>` under its routed model —

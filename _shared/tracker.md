@@ -84,12 +84,17 @@ Label names carry over unchanged, including `model:sonnet` / `model:opus` /
 | `change.create` | `gh pr create --title T --body B [--draft]` | `glab mr create --title T --description B --target-branch main --remove-source-branch --yes [--draft]` |
 | `change.view` | `gh pr view M --json title,body,files,additions,deletions` | `glab mr view M --output json` |
 | `change.diff` | `gh pr diff M` | `glab mr diff M` |
+| `change.reviews` (earlier verdicts, and the head each was posted on) | `gh pr view M --json reviews` → `reviews[].body` / `.state` / `.commit.oid` | `glab api "projects/:id/merge_requests/M/notes?sort=asc&per_page=100"` for the verdict notes; a note carries no commit, so check the SHA it names against `glab api "projects/:id/merge_requests/M/versions"` → `[].head_commit_sha` / `.created_at` |
 | `change.list` | `gh pr list --state all --limit 30` | `glab mr list --all --output json` |
 | `change.comment` | `gh pr comment M --body "<text>"` | `glab mr note M -m "<text>"` |
 | `change.review` | `gh pr review M --approve \| --request-changes --body "<text>"` | approve: `glab mr approve M`; request changes: `glab mr note M -m "<text>"` opening with `Verdict: changes requested`, and `glab mr revoke M` if previously approved |
 | `change.sync` (update with base, no conflicts) | `gh pr update-branch M [--rebase]` | `glab mr rebase M` |
 | `change.merge` (head pinned) | `gh pr merge M --squash\|--merge\|--rebase --delete-branch --match-head-commit <sha>`; with a merge queue: `gh pr merge M --auto` | `glab mr merge M [--squash] --remove-source-branch --sha <sha> --yes` |
 | `change.inline-comment` | `gh api` review comments | `glab api --method POST "projects/:id/merge_requests/M/discussions"` with a `position[...]` payload; if the position is fiddly, quote `path:line` in a normal note instead |
+
+`change.diff` can be refused or cut short on a large change. To review
+one, check the head out (`gh pr checkout M` / `glab mr checkout M`) and
+read `git diff origin/<base>...HEAD`.
 
 ### CI
 

@@ -56,12 +56,9 @@ a repo (`--repo owner/name`) or a specific sprint umbrella
   (`make the flow work first, optimize next phase`) dies if nine issues are
   60% done. Enforcing WIP is the main lever you actually hold. Merged but
   unverified is *shipped, awaiting verification*: not done, but not stuck
-  either — it is the normal state between a merge and the batched pass,
-  and it never held the merge. It becomes a failure only when the
-  post-release window is overdue (`_shared/verification.md`): a cut tag
-  that has waited days for its deploy or its pass is the same problem as
-  a pile of open PRs, one stage further right — and the fix is one deploy
-  of the tag or one pass, never a per-issue deploy.
+  either. It becomes a failure only when the post-release window is
+  overdue (`_shared/verification.md`; the *Verification backlog* row in
+  step 3).
 - **Never manufacture a green standup.** If the sprint is in trouble, the
   standup says so on the umbrella issue where everyone can see it. A
   reassuring status update that contradicts the evidence is worse than no

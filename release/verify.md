@@ -141,36 +141,20 @@ version). Tracker commands below are the GitHub form; use
 
 3. **Create or update the ticket — the single record for this release**
 
+   The body is the template in `_shared/verification.md` (*The release
+   verification ticket*), copied as written there: title, `epic` +
+   `release` labels, the `## Release` header, and `## Verification rows`
+   with its intro, columns and status legend. This skill sets:
+
+   - **Title** — `Release verification: next release (opened
+     <YYYY-MM-DD>)`, or `Release verification: v1.3.0 (opened …)` with
+     `--version`; retitled `Release verification: v1.3.0` once the tag
+     exists. The label and the Tag field, not the title, are how it is
+     found
+   - **Since** — the previous tag with its date (`v1.2.3` (2026-10-20))
+   - three sections of its own, below the status legend:
+
    ```markdown
-   Title: Release verification: next release (opened 2026-10-21)
-          (or "Release verification: v1.3.0 (opened …)" with --version;
-           retitled "Release verification: v1.3.0" once the tag exists.
-           The label and the Tag field, not the title, are how it is found)
-   Labels: epic + release
-
-   ## Release
-   **Since:** `v1.2.3` (2026-10-20) · **Tag:** _not cut_ · **Tag commit:** _none yet_
-   **Deployed to dev:** _not yet_
-   **Deployed to prod:** _n/a_
-   **Post-release verification:** _not started_
-
-   ## Verification rows
-   Every item that needs a check against a deployed environment and ships
-   with this release. Nothing here blocks a merge or the cut; everything
-   here is verified in one batched pass on the released version by
-   `/qa-sprint-verify`.
-
-   | Source | Sprint | Verify | Expected | Env / version | Status | Verified on |
-   |--------|--------|--------|----------|---------------|--------|-------------|
-   | #12 / PR #20 | #17 | create an invoice on `/billing` | PDF downloads, total matches | dev · needs `5555555` | 🔍 ready to verify | pre-release: ✅ on `7777777` (2026-10-28) |
-   | #41 / PR #45 | #17 | upload `sample.pdf` on `/documents` | row appears within 10s, page count 3 | dev · needs `abc1234` | ⏳ awaiting deploy | |
-   | #23 / PR #60 | #17 | toggle `beta-search` on `/settings` | search box appears | dev · needs merge | ⏳ awaiting deploy | |
-   | #52 / PR #53 | — | `uname -r` on every `gpu-pool` host | ≥ 6.8.0-45 on all hosts | prod · needs rollout | ⏳ awaiting deploy | |
-
-   Status legend: ⏳ awaiting deploy (merged, not on the env yet) ·
-   🔍 ready to verify (in the deployed commit) · ✅ verified on `<commit>` ·
-   ❌ failed (defect #N) · ⚠️ not verified (<why>) · ⏭ waived (<who + why>)
-
    ## Open questions
    - [ ] Q1 — #58 is `awaiting-verification` and has no row. Default:
          append one from its PR's **Verify on** steps, after the user
@@ -186,10 +170,6 @@ version). Tracker commands below are the GitHub form; use
    ## Post-release
    _nothing yet_
    ```
-
-   Columns and legend are the ones `_shared/verification.md` defines; the
-   **Sprint** column is what lets `/scrum-master` and `/coordinator-sync`
-   read one sprint's items off the ticket.
 
    Create with `gh issue create --label epic,release`; on later runs edit the
    body in place (`gh issue edit --body-file`): add rows that are missing,

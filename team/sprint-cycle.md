@@ -57,21 +57,13 @@ the cycle's final entry.
 
 **One version on dev per cycle.** The dev environment is shared, so it
 carries the cycle's deployed commit and nothing else: no per-issue
-deploys, no branch pushed to dev "just to check something". That is what
-makes a single verification pass meaningful — every result names the same
-commit.
+deploys, no branch pushed to dev "just to check something".
 
-**Merge and ship first; verify after.** A `needs-verification` row is a
-follow-up, not a gate on the stages before it. The engineer stage opens
-the PR with its verify steps, `/reviewer-pr` requests changes if the item
-is recorded nowhere, `/merge-steward` lands it as soon as it is approved
-and green (it reads CI and reviews, never verification state), the DevOps
-stage deploys whatever merged, and the release stage cuts whatever
-deployed — none of them waits for a check that, by definition, can only
-happen once the change is released (`_shared/verification.md`). Between
-the merge and the post-release pass the issue is **shipped, awaiting
-verification** — the umbrella shows it as that, not as blocked and not as
-done.
+**Merge and ship first; verify after** (`_shared/verification.md`). A
+`needs-verification` row is a follow-up, not a gate on any stage here.
+Between the merge and the post-release pass the issue is **shipped,
+awaiting verification** — the umbrella shows it as that, not as blocked
+and not as done.
 
 **Input**: Run bare (`/team-sprint-cycle`) to advance the cycle as far
 as it can go without a human or another role — each invocation does the
@@ -188,8 +180,7 @@ underpowered.
      (**Sprint** naming this umbrella, ⏳ awaiting deploy), which the
      umbrella links. This happens at scoping time, not when the issue
      merges — step 9's post-release pass can only batch what was
-     flagged. The flag
-     changes when the issue is *checked*, never when its PR merges
+     flagged
    - An issue is scope-eligible only when it is **ready**: not blocked
      (a `Blocked by` whose PR is merged or at least open counts as ready
      — the engineer stage stacks on an open one; a blocker with no PR
@@ -594,23 +585,14 @@ answers.
   folded into one big issue
 - Escalate, never downgrade: a `model:*` label only moves up while work
   is in flight; re-triaging downward requires the user's say-so
-- **Verification is batched, one deployed version at a time.** Never
+- **Verification is batched, one deployed version at a time, and never
+  gates a merge or the dev deploy** (`_shared/verification.md`). Never
   deploy a single issue to dev so it can be verified alone, never split a
-  pass across two commits, and never redeploy while a pass is running. An
-  urgent verification is answered by the next release and its pass over
-  the whole batch — the shared environment's known version is the asset
-  here
-- A merged PR is not a verified issue: the merge advances the label to
-  `awaiting-verification`, and the item's row stays open on the release
-  verification ticket until a pass stamps it with the commit it was
-  verified on
-- **Verification never gates a merge or the dev deploy.** No stage waits
-  for a verification row to be checked before landing or shipping the PR
-  behind it; a `needs-verification` PR that is approved and green is
-  merged and deployed like any other, and reported as *shipped, awaiting
-  verification* until the pass. The one hold is `/reviewer-pr`'s, on an
-  item with no row on the release verification ticket
-  (`_shared/verification.md`)
+  pass across two commits, and never redeploy while a pass is running. No
+  stage waits for a verification row to be checked before landing or
+  shipping the PR behind it; a merged PR is not a verified issue, and it
+  is reported as *shipped, awaiting verification* until a pass stamps its
+  row
 - **No unattended cycle over open questions.** Continuous mode does not
   scope, route, or implement while the umbrella has a ❓ row or the
   runtime readiness check says `not ready`; it reports and stops. A

@@ -72,7 +72,10 @@ context, not the reviewer's.
    rather than the file, run the command, reproduce the behaviour, and
    set it against the acceptance criteria and the policy it claims to
    break. Independent checks go in one turn. A finding gets an evidence
-   line: what was read or run, and what it showed
+   line: what was read or run, and what it showed. On a PR that changes
+   only prose (a skills repo), "run" means walking the cited rule on the
+   base text and the head text, grepping for what else reads or acts on
+   it, and running any script the repo has
 
 4. **Classify**
 
@@ -82,6 +85,7 @@ context, not the reviewer's.
    | **NON_BLOCKING** | Verified, but not blocking: a real improvement, scope, a should-fix, a nit. Listed, never sent back |
    | **DISMISSED** | Speculative; no evidence; a preference; a duplicate; contradicted by the code or by running it; outside this PR's scope; already handled. Say which |
    | **NEEDS_VERIFICATION** | Plausible, and not settled with what the judge can run here. Name what would settle it and who has it |
+| **RESOLVED** | Fix round only: a BLOCKING item of the earlier judgment, verified fixed on this head. It is not a new finding and is not the judge overruling anyone |
 
    A NEEDS_VERIFICATION on a material security or correctness concern is
    **escalated**, not dismissed and not guessed at. One that only a live
@@ -104,9 +108,11 @@ context, not the reviewer's.
    - None of BLOCKING, but a material NEEDS_VERIFICATION → `escalate`,
      with the question a human must answer
    - Otherwise → `approve` the current revision. NON_BLOCKING items are
-     listed as not holding it; a [should] becomes a follow-up issue
-     (filed by the reviewer, per `/team-sprint-run` step 5c), a nit is
-     dropped
+     listed as not holding it; a nit is one row, "dropped". A [should]
+     becomes a follow-up issue: under `/team-sprint-run` the reviewer
+     files it (its step 5c); run alone, the judgment lists it under
+     **Follow-ups** with a proposed title for whoever ran the judge to
+     file. The judge files nothing
 
    **The judgment is where the loop stops.** It ends the review when it
    approves or escalates. With BLOCKING items it ends it when the
@@ -123,10 +129,17 @@ context, not the reviewer's.
    CI result on the head, and landing stays `/merge-steward`'s.
 
 6. **After a fix** — a judgment already exists on an earlier head. Do not
-   review the PR again. Read what changed since (the delta under
-   `_shared/re-review.md`) and:
-   - for each BLOCKING item of that judgment: resolved on this head, with
-     the line or the run that shows it, or still open (same id)
+   review the PR again. Read what changed since: the two diffs in
+   `_shared/re-review.md` (the author's delta and what the base did under
+   it), and nothing else from that file — its reading steps belong to a
+   review. The PR body and the issue are not in git; re-read them, since
+   the fix may be explained or deferred there. The earlier judgment
+   stands in for reviewer records older than it; read only newer ones.
+   Then:
+   - for each BLOCKING item of that judgment: **RESOLVED** on this head,
+     with the line or the run that shows it, or still open (same id)
+   - earlier NON_BLOCKING items: carried forward in one line, unless the
+     delta touches them
    - scan the delta for **material new risk**: a security-sensitive hunk,
      a new dependency or workflow, a change to a public contract beyond
      the fix, a test weakened. Only if it finds one, say `needs review`
@@ -152,12 +165,16 @@ context, not the reviewer's.
    | B1 (+B3) | BLOCKING | <what was read or run> | <rule or criterion> |
    | S2 | NON_BLOCKING | … | follow-up #<n> |
    | B2 | DISMISSED | … | speculative: no path reaches it |
+   | B4 | RESOLVED | <the line or run on this head> | fixed (fix round) |
 
    ### Send back
    - **B1** `path:line` — <what resolves it>
 
    ### For a person
    - **B2** — <who must do what, and why an author agent cannot>
+
+   ### Follow-ups
+   - **S2** — <proposed issue title> (for whoever ran the judge to file)
    ```
 
    A draft PR is judged like any other, and says it is a draft. The

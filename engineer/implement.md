@@ -501,10 +501,11 @@ to the `${who}-${model}` on the issue's claim. Picking it up:
    this head. (A stack rebase after the blocker merged is the one
    exception: `git rebase --onto main feat/A feat/B`, pushed with
    `--force-with-lease`, exactly as the steward's retarget describes)
-5. **Comment on the PR, signed:** `${who}-${model} fixed <job>: <cause> →
-   <change>, new head \`<sha>\`, CI pending (<run link>)`. If the PR was
-   already approved, say that this push makes the approval stale — the
-   steward's rule — and `/reviewer-pr` re-reviews the fix commit only
+5. **Comment on the PR, signed:** `${who}-${model} fixed <job or finding
+   ids>: <cause> → <change>, new head \`<sha>\`, CI pending (<run
+   link>)`. If the PR was already approved, say that this push makes the
+   approval stale — the steward's rule — and `/reviewer-pr` re-reviews
+   from its last review record: what changed since, not the whole PR
 6. **Don't wait for CI** — the new head is a fresh triage for the
    steward's next tick. Report back and return to step 8's queue
 

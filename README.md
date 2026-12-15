@@ -165,6 +165,7 @@ commands from, and the team conventions every skill points to:
 | [`_shared/estimates.md`](_shared/estimates.md) | Every sprint and feature carries a time estimate: a `size:*` label, P50/P80 ship dates, and a Timetable on the umbrella that is re-forecast at every standup. |
 | [`_shared/verification.md`](_shared/verification.md) | Verification is a post-deploy follow-up, never a merge gate: every `needs-verification` item is recorded as a row on the next release's verification ticket (`epic` + `release`) before its PR is approved, its label advances to `awaiting-verification` at merge, and it is checked in one batched pass on the released version. |
 | [`_shared/changelog.md`](_shared/changelog.md) | Changelog entries go in one fragment file per PR, never in a shared `CHANGELOG.md` section every open PR edits; the release step assembles them. Removes the per-PR changelog merge conflict. |
+| [`_shared/re-review.md`](_shared/re-review.md) | How `/reviewer-pr` re-reviews from the last review record: when the record can be trusted, the delta to read since it, and when to review in full anyway. Loaded only when a record exists. |
 
 ## How to use — a worked cycle
 

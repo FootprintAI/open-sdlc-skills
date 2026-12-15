@@ -24,6 +24,16 @@ all of these hold — otherwise review in full, as round 1, and say why:
 The record narrows what you **read**. It never settles a check: like the
 PR body, it is a claim.
 
+**Nothing new.** When the record's SHA is the current head, the base has
+not moved, and the PR body is unchanged since the record's review, there
+is nothing to review. GitHub: `gh api graphql -f query='{repository(owner:
+"<o>", name:"<r>") { pullRequest(number:<n>) { lastEditedAt } }}'` against
+the review's `submittedAt` (`updatedAt` moves with every comment, so it
+proves nothing); without an edit time, read the body. Report "already reviewed at this head" with the
+record's link, and post no review unless the user asked for one. If they
+did, post it as the next round with the same findings, and say nothing
+changed.
+
 ```bash
 old=<recorded head>; new=$(git rev-parse HEAD); base=origin/<base>
 was=$(git merge-base $base $old); now=$(git merge-base $base $new)
@@ -49,9 +59,11 @@ the file path from each entry, without ref or line range, or that file
 silently drops out of the second diff.
 
 **Reading across rounds counts.** A delta round may approve: what earlier
-rounds read counts as read, when the record passed its checks. Whatever
-its **Not reviewed** line lists as unread is read now, or there is no
-approval. Then:
+rounds read counts as read, when the record passed its checks. Only an
+unread part of the diff on its **Not reviewed** line counts as unread:
+read it now, or there is no approval. A check that could not run, or a
+status note such as "draft", is not unread diff — run that check again
+if you can, otherwise it stays under **Not reviewed**. Then:
 
 1. **PR body and issue again** — short, and either may have been
    edited. Criteria that changed are mapped again from scratch

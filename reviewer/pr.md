@@ -138,7 +138,8 @@ Steps 1–3 still say what to read.
 
 **Steps**
 
-1. **Read the PR, the issue and the whole diff — before any source file**
+1. **Read the PR, the issue and the diff (whole, or what changed since
+   the last review) — before any source file**
 
    ```bash
    gh pr view <n> --json title,body,author,isDraft,closingIssuesReferences,\
@@ -257,8 +258,9 @@ Steps 1–3 still say what to read.
    **Escalated to a human:** <the question they must answer — or "no">
    **Docs impact:** <user-facing surface changed, and the page/issue that
    covers it — or "none">
-   **Read beyond the diff:** `path` (why) · … — or "none". A plain repo
-   path only: no line range, ref or command
+   **Read beyond the diff:** `path`, `path` — or "none" (one plain repo
+   path each: no line range, ref, command or reason; the reason goes in
+   the finding it served)
    **Not reviewed:** <an unread part of the diff, a check that could not
    run — or "nothing">
 

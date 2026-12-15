@@ -41,12 +41,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def skill_text():
-    for rel in ("reviewer/pr.md", "../reviewer/pr.md"):
+    # a repo checkout (tools/ beside reviewer/), or an installed copy
+    # (~/.claude/skills/_shared/tools/ beside reviewer-pr/SKILL.md)
+    for rel in ("../reviewer/pr.md", "../../reviewer-pr/SKILL.md"):
         path = os.path.join(HERE, rel)
         if os.path.exists(path):
             with open(path, encoding="utf-8") as fh:
                 return fh.read()
-    raise SystemExit("review_state.py: reviewer/pr.md not found next to tools/")
+    raise SystemExit("review_state.py: the reviewer skill was not found (reviewer/pr.md in a "
+                     "checkout, or reviewer-pr/SKILL.md beside _shared/ when installed)")
 
 
 def gate_parts():

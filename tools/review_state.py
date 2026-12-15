@@ -5,11 +5,16 @@ One GitHub query and a pure function, no model. Run it before spawning a
 reviewer or a judge: only `review`, `judge` and `re-judge` need an agent.
 
     python3 review_state.py <owner/repo> <pr> [--reviewers N] [--no-judge]
+                            [--spawned TIME --spawned-head SHA [--reviewer-timeout 30m]]
     python3 review_state.py --data FILE [--reviewers N] [--no-judge]   # a saved response
 
 Prints JSON. `next_action` is one of:
     review    no reviewer record on the head: spawn a reviewer
     wait      fewer reviewer records on the head than --reviewers: spawn nothing
+    reviewer-timeout
+              the reviewers the runner spawned for this head (--spawned) have
+              had --reviewer-timeout (default 30m) and the records are still
+              missing: a failed or silent reviewer, the runner's to handle
     judge     records on the head the judge has not seen (none judged, or a
               record newer than the latest judgment): spawn a judge
     re-judge  a judgment exists, but the PR body, a closing issue, the title
@@ -22,10 +27,14 @@ Prints JSON. `next_action` is one of:
 The verdict of record on a head is the latest judgment on it, unless a
 reviewer record was posted after that judgment: a later record invalidates a
 judgment, it does not supersede it. With --no-judge it is the latest reviewer
-verdict. The GraphQL query and the skip-gate filter are read out of
-reviewer/pr.md, so there is one source for each. Needs `gh` (live mode) and
-`jq` (the gate). A reviewer that fails or never posts is the runner's timeout
-to handle; this reads what is on the PR.
+verdict. With --spawned (an ISO time) and --spawned-head the script also knows
+a reviewer is on the way: until the timeout it answers `wait` where it would
+have answered `review`, and after it `reviewer-timeout`; a spawn time for
+another head is ignored (a moved head starts a new batch). What to do after a
+timeout is the runner's rule (issue #72), not this script's.
+
+The GraphQL query and the skip-gate filter are read out of reviewer/pr.md, so
+there is one source for each. Needs `gh` (live mode) and `jq` (the gate).
 """
 import argparse
 import json
@@ -34,6 +43,8 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timezone
+
+DEFAULT_TIMEOUT = 1800  # seconds
 
 WRITER = ("OWNER", "MEMBER", "COLLABORATOR")
 SUBMITTED = ("COMMENTED", "APPROVED", "CHANGES_REQUESTED")
@@ -112,6 +123,20 @@ def norm(v):
     return None
 
 
+def parse_duration(text):
+    m = re.fullmatch(r"(\d+)([smh])", (text or "").strip())
+    if not m:
+        raise ValueError(f"not a duration like 90s, 30m or 2h: {text!r}")
+    return int(m.group(1)) * {"s": 1, "m": 60, "h": 3600}[m.group(2)]
+
+
+def parse_time(text):
+    try:
+        return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        raise ValueError(f"not an ISO time like 2026-12-15T10:00:00Z: {text!r}")
+
+
 def activity_times(pr):
     out = [pr.get("lastEditedAt")]
     for issue in (pr.get("closingIssuesReferences") or {}).get("nodes") or []:
@@ -121,7 +146,8 @@ def activity_times(pr):
     return [t for t in out if t]
 
 
-def analyze(data, gate=None, reviewers=1, no_judge=False):
+def analyze(data, gate=None, reviewers=1, no_judge=False, spawned=None, spawned_head=None,
+            timeout=DEFAULT_TIMEOUT, now=None):
     pr = data["data"]["repository"]["pullRequest"]
     head = pr["headRefOid"]
     records, judgments = [], []
@@ -146,6 +172,20 @@ def analyze(data, gate=None, reviewers=1, no_judge=False):
     def out(action, why, verdict=None):
         return {**base, "verdict_of_record": verdict, "next_action": action, "why": why}
 
+    waited = None
+    if spawned and (spawned_head is None or spawned_head == head):
+        waited = int(((now or datetime.now(timezone.utc)) - spawned).total_seconds())
+        base.update({"spawned": spawned.strftime("%Y-%m-%dT%H:%M:%SZ"), "waited_seconds": waited,
+                     "reviewer_timeout_seconds": timeout})
+
+    def pending(why):
+        """Once a reviewer is known to be on the way: `wait`, then `reviewer-timeout`."""
+        if waited is None:
+            return None
+        if waited >= timeout:
+            return out("reviewer-timeout", f"{why}; the reviewer spawned {waited}s ago has not posted (timeout {timeout}s)")
+        return out("wait", f"{why}; a reviewer spawned {waited}s ago is within its {timeout}s")
+
     def by_verdict(v, source):
         return {"approve": ("land", f"{source} approves; nothing newer"),
                 "request changes": ("fix", f"{source} requests changes"),
@@ -154,7 +194,7 @@ def analyze(data, gate=None, reviewers=1, no_judge=False):
     if no_judge:
         verdicts = [x for x in records if x["mode"] == "verdict"]
         if not records:
-            return out("review", "no reviewer record on the head")
+            return pending("no reviewer record on the head") or out("review", "no reviewer record on the head")
         if not verdicts:
             return out("review", "only findings records on the head, and no judge to decide")
         v = verdicts[-1]["verdict"]
@@ -162,7 +202,8 @@ def analyze(data, gate=None, reviewers=1, no_judge=False):
         return out(a[0], a[1], v) if a else out("review", "latest reviewer verdict is unreadable")
 
     if not records and not last_j:
-        return out("review", "no reviewer record and no judgment on the head")
+        why = "no reviewer record and no judgment on the head"
+        return pending(why) or out("review", why)
     if last_j and not newer:
         if inputs_changed:
             return out("re-judge", "the PR body, a closing issue, the title or the base changed after the judgment")
@@ -171,7 +212,8 @@ def analyze(data, gate=None, reviewers=1, no_judge=False):
     if last_j and newer:
         return out("judge", f"{len(newer)} reviewer record(s) posted after the judgment invalidate it")
     if len(records) < reviewers:
-        return out("wait", f"{len(records)} of {reviewers} reviewer records on the head")
+        why = f"{len(records)} of {reviewers} reviewer records on the head"
+        return (pending(why) if waited is not None and waited >= timeout else None) or out("wait", why)
     return out("judge", f"{len(records)} reviewer record(s) on the head, none judged")
 
 
@@ -182,7 +224,17 @@ def main(argv=None):
     ap.add_argument("--data", help="a saved GraphQL response instead of a live query")
     ap.add_argument("--reviewers", type=int, default=1)
     ap.add_argument("--no-judge", action="store_true")
+    ap.add_argument("--spawned", help="ISO time (2026-12-15T10:00:00Z) the reviewers for this head were spawned")
+    ap.add_argument("--spawned-head", help="the head the reviewers were spawned for; another head ignores --spawned")
+    ap.add_argument("--reviewer-timeout", default="30m", help="how long a spawned reviewer may take (default 30m)")
+    ap.add_argument("--now", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
+    try:
+        timeout = parse_duration(args.reviewer_timeout)
+        spawned = parse_time(args.spawned) if args.spawned else None
+        now = parse_time(args.now) if args.now else None
+    except ValueError as e:
+        ap.error(str(e))
     if args.data:
         with open(args.data, encoding="utf-8") as fh:
             data = json.load(fh)
@@ -190,7 +242,8 @@ def main(argv=None):
         data = fetch(args.repo, args.pr)
     else:
         ap.error("give <owner/repo> <pr> or --data FILE")
-    print(json.dumps(analyze(data, run_gate(data), args.reviewers, args.no_judge), indent=2))
+    print(json.dumps(analyze(data, run_gate(data), args.reviewers, args.no_judge, spawned,
+                             args.spawned_head, timeout, now), indent=2))
     return 0
 
 

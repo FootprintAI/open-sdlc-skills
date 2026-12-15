@@ -4,6 +4,7 @@ import copy
 import os
 import sys
 import unittest
+from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import review_state as rs  # noqa: E402
@@ -113,6 +114,77 @@ class NoJudge(unittest.TestCase):
     def test_nothing_or_only_findings_means_review(self):
         self.assertEqual(act(pr(), no_judge=True), "review")
         self.assertEqual(act(pr(findings(T(2))), no_judge=True), "review")
+
+
+class Timeout(unittest.TestCase):
+    NOW = rs.parse_time("2026-12-15T12:00:00Z")
+
+    def act(self, data, spawned_ago=None, head=None, timeout=1800, **kw):
+        spawned = None if spawned_ago is None else self.NOW - timedelta(seconds=spawned_ago)
+        return rs.analyze(data, None, spawned=spawned, spawned_head=head, timeout=timeout,
+                          now=self.NOW, **kw)
+
+    def test_no_spawn_time_changes_nothing(self):
+        self.assertEqual(rs.analyze(pr(), now=self.NOW)["next_action"], "review")
+
+    def test_a_reviewer_still_within_its_time_means_wait_not_review(self):
+        r = self.act(pr(), spawned_ago=300)
+        self.assertEqual((r["next_action"], r["waited_seconds"]), ("wait", 300))
+
+    def test_a_reviewer_past_its_time_is_a_timeout(self):
+        r = self.act(pr(), spawned_ago=1900)
+        self.assertEqual(r["next_action"], "reviewer-timeout")
+        self.assertEqual(self.act(pr(), spawned_ago=1800)["next_action"], "reviewer-timeout")
+        self.assertEqual(self.act(pr(), spawned_ago=1799)["next_action"], "wait")
+
+    def test_a_barrier_short_of_reviewers_times_out_too(self):
+        d = pr(findings(T(2)))
+        self.assertEqual(self.act(d, spawned_ago=600, reviewers=2)["next_action"], "wait")
+        self.assertEqual(self.act(d, spawned_ago=2400, reviewers=2)["next_action"], "reviewer-timeout")
+
+    def test_the_timeout_is_configurable(self):
+        self.assertEqual(self.act(pr(), spawned_ago=700, timeout=600)["next_action"], "reviewer-timeout")
+        self.assertEqual(self.act(pr(), spawned_ago=700, timeout=900)["next_action"], "wait")
+
+    def test_a_spawn_time_for_another_head_is_ignored(self):
+        r = self.act(pr(), spawned_ago=5000, head=OLD)
+        self.assertEqual(r["next_action"], "review")
+        self.assertNotIn("waited_seconds", r)
+        self.assertEqual(self.act(pr(), spawned_ago=5000, head=HEAD)["next_action"], "reviewer-timeout")
+
+    def test_records_that_arrived_win_over_a_timeout(self):
+        d = pr(findings(T(2)), findings(T(3)))
+        self.assertEqual(self.act(d, spawned_ago=9000, reviewers=2)["next_action"], "judge")
+        d = pr(findings(T(2)), judgment("approve", T(3)))
+        self.assertEqual(self.act(d, spawned_ago=9000)["next_action"], "land")
+
+    def test_no_judge_with_no_record_waits_then_times_out(self):
+        self.assertEqual(self.act(pr(), spawned_ago=60, no_judge=True)["next_action"], "wait")
+        self.assertEqual(self.act(pr(), spawned_ago=9000, no_judge=True)["next_action"], "reviewer-timeout")
+
+    def test_the_cli_reads_durations_and_rejects_bad_ones(self):
+        import contextlib
+        import io
+        import json
+        import tempfile
+        self.assertEqual((rs.parse_duration("90s"), rs.parse_duration("30m"), rs.parse_duration("2h")),
+                         (90, 1800, 7200))
+        with self.assertRaises(ValueError):
+            rs.parse_duration("soon")
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+            json.dump(pr(), fh)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rs.main(["--data", fh.name, "--spawned", "2026-12-15T11:00:00Z", "--spawned-head", HEAD,
+                     "--reviewer-timeout", "10m", "--now", "2026-12-15T12:00:00Z"])
+        got = json.loads(out.getvalue())
+        self.assertEqual((got["next_action"], got["waited_seconds"], got["reviewer_timeout_seconds"]),
+                         ("reviewer-timeout", 3600, 600))
+        os.unlink(fh.name)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+            rs.main(["--data", "x", "--reviewer-timeout", "soon"])
+        self.assertEqual(cm.exception.code, 2)
 
 
 class Installed(unittest.TestCase):

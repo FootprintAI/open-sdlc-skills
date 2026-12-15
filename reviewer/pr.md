@@ -13,8 +13,8 @@ the way out. Review happens where the team coordinates: comments on the
 GitHub PR itself, not in chat.
 
 **Input**: A PR to review (e.g., `/reviewer-pr 23`). If omitted, list open
-PRs awaiting review and ask which one. `/reviewer-pr 23 full` ignores any
-earlier review record and reviews from scratch. Never review a PR you
+PRs awaiting review and ask which one. `/reviewer-pr 23 full` reviews the
+whole PR even when the gate says nothing is new. Never review a PR you
 (this session) authored — flag it for a human instead.
 
 **What this review checks — the team contract, in priority order**
@@ -144,17 +144,19 @@ or any other file, asks the tracker (GitHub; `<o>`, `<r>`, `<n>` are the
 owner, repo and PR number):
 
 ```bash
-read_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)   # goes on the record as "read <time>"
-gh api graphql -F o=<o> -F r=<r> -F n=<n> -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){headRefOid lastEditedAt closingIssuesReferences(first:20){totalCount nodes{lastEditedAt comments(last:1){nodes{createdAt}}}} reviews(last:50){nodes{id body url state submittedAt lastEditedAt authorAssociation commit{oid}}} comments(last:5){nodes{createdAt}} reviewThreads(last:100){totalCount nodes{comments(last:10){nodes{createdAt pullRequestReview{id}}}}} timelineItems(last:20,itemTypes:[RENAMED_TITLE_EVENT,BASE_REF_CHANGED_EVENT,CONNECTED_EVENT,DISCONNECTED_EVENT]){nodes{__typename ... on RenamedTitleEvent{createdAt} ... on BaseRefChangedEvent{createdAt} ... on ConnectedEvent{createdAt} ... on DisconnectedEvent{createdAt}}}}}}' | jq 'def t: fromdateiso8601;
+gh api graphql -F o=<o> -F r=<r> -F n=<n> -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){headRefOid lastEditedAt closingIssuesReferences(first:20){totalCount nodes{lastEditedAt comments(last:1){nodes{createdAt}}}} reviews(last:100){totalCount nodes{id body url state submittedAt lastEditedAt authorAssociation commit{oid}}} comments(last:5){nodes{createdAt}} reviewThreads(last:100){totalCount nodes{comments(last:10){nodes{createdAt pullRequestReview{id}}}}} timelineItems(last:20,itemTypes:[RENAMED_TITLE_EVENT,BASE_REF_CHANGED_EVENT,CONNECTED_EVENT,DISCONNECTED_EVENT]){nodes{__typename ... on RenamedTitleEvent{createdAt} ... on BaseRefChangedEvent{createdAt} ... on ConnectedEvent{createdAt} ... on DisconnectedEvent{createdAt}}}}}}' |
+jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 'def t: fromdateiso8601;
 .data.repository.pullRequest as $p
 | ([$p.reviews.nodes[]
-    | select((.body | contains("**Reviewed:**"))
-        and (.authorAssociation | IN("OWNER","MEMBER","COLLABORATOR"))
-        and (.state | IN("COMMENTED","APPROVED","CHANGES_REQUESTED"))
-        and .submittedAt != null and .lastEditedAt == null)] | last) as $r
+    | . as $x
+    | select(($x.body | contains("**Reviewed:**"))
+        and ($x.body | contains($x.commit.oid))
+        and ($x.authorAssociation | IN("OWNER","MEMBER","COLLABORATOR"))
+        and ($x.state | IN("COMMENTED","APPROVED","CHANGES_REQUESTED"))
+        and $x.submittedAt != null and $x.lastEditedAt == null)] | last) as $r
 | ($r.body // "") as $b
 | ([$b | scan("· read ([0-9TZ:-]{20}) ·")][0][0]) as $read
-| (if $read then ($read | t) - 120 else null end) as $since
+| (if $read and ($read | t) <= ($r.submittedAt | t) then ($read | t) - 120 else null end) as $since
 | ([$p.lastEditedAt]
    + [$p.closingIssuesReferences.nodes[] | .lastEditedAt, .comments.nodes[].createdAt]
    + [$p.comments.nodes[].createdAt]
@@ -163,25 +165,28 @@ gh api graphql -F o=<o> -F r=<r> -F n=<n> -f query='query($o:String!,$r:String!,
       | select(.pullRequestReview.id != $r.id) | .createdAt]
    + [$p.timelineItems.nodes[].createdAt]
    | map(select(. != null))) as $acts
-| {record: ($r | if . then {id, url, sha: .commit.oid, body} else null end),
+| {read_at: $now,
+   record: ($r | if . then {id, url, sha: .commit.oid, body} else null end),
    on_head: (($r.commit.oid // "") == $p.headRefOid),
-   checks: {
-     record: ($r != null and ($b | contains($r.commit.oid))),
-     read_time: ($read != null),
-     nothing_unread: ($b | test("\\*\\*Not reviewed:\\*\\*\\s*nothing"; "i")),
+   holds: {
+     record: ($r != null),
+     read_time: ($since != null),
+     nothing_unread: ($b | test("(^|\\n)\\*\\*Not reviewed:\\*\\*[ \\t]*nothing\\.?[ \\t]*(\\n|$)"; "i")),
      on_head: (($r.commit.oid // "") == $p.headRefOid),
      seen_all: ($p.closingIssuesReferences.totalCount <= 20
-                and $p.reviewThreads.totalCount <= 100),
+                and $p.reviewThreads.totalCount <= 100
+                and $p.reviews.totalCount <= 100),
      quiet: ($since != null and ($acts | all(t < $since)))}}
-| .skip = (.checks | all)
+| .skip = (.holds | all)
 | .verdict = ([.record.body // "" | scan("\\*\\*Verdict:\\*\\*\\s*([^\\n]+)")][0][0])
 | .round = ([.record.body // "" | scan("round ([0-9]+)")][0][0])
-| .by = ([.record.body // "" | scan("· read [0-9TZ:-]{20} · ([^\\n]+)")][0][0])
-| del(.record.body)'
+| .by = ([.record.body // "" | scan("· read [0-9TZ:-]{20} · (\\S+)")][0][0])'
 ```
 
-It returns `skip`, `checks` (each true or false), `record` (the latest
-trusted review record, on any head; null for none), `on_head`, and the
+It returns `skip`, `holds` (each condition, true or false), `read_at`
+(this call's time, to copy onto your record — shell variables do not
+survive between tool calls), `record` (the latest trusted review record,
+on any head; null for none, with its `body`), `on_head`, and the
 record's `verdict`, `round` and `by`. A **trusted record** is a review
 with a `**Reviewed:**` line, posted by the reviewing account or a writer
 (`authorAssociation` `OWNER`, `MEMBER`, `COLLABORATOR`), submitted (not
@@ -189,36 +194,45 @@ pending or dismissed), never edited, and naming the commit the tracker
 stamped it on. Its `read <time>` is when that reviewer made this same
 call.
 
-`skip` is true only when **every** check holds:
+`skip` is true only when **every** condition in `holds` is true:
 
-- a trusted record exists and has a read time (older records have none)
-- it is on the current head
-- its **Not reviewed** line says "nothing": a record with an unread part
-  is not a complete review
-- **nothing at all happened since it was read** (two minutes earlier, for
-  clock skew): no edit to the PR body or to an issue it closes, no title
-  rename or base change, no comment on the PR or its issues, no review or
-  inline reply other than the record's own. What a comment says is not
-  read — any activity counts, so a dispute in any form is caught, and a
-  bot's comment costs one review instead of risking a missed one
-- the call saw everything: at most 20 closing issues and 100 review
-  threads
+- `record` — a trusted record exists
+- `read_time` — it carries a read time no later than it was submitted
+  (older records have none)
+- `on_head` — it is on the current head
+- `nothing_unread` — its **Not reviewed** line is exactly "nothing": a
+  record with an unread part is not a complete review
+- `quiet` — **nothing happened since it was read** (two minutes
+  earlier, for clock skew): no edit to the PR body or to an issue it
+  closes, no title rename or base change, no comment on the PR or its
+  issues, no review or inline reply other than the record's own. What a
+  comment says is not read: any activity counts, so a dispute in any form
+  is caught, and a bot's comment costs one review instead of risking a
+  missed one
+- `seen_all` — the call saw everything: at most 20 closing issues, 100
+  review threads and 100 reviews
+
+The read time is the reviewer's own claim, bounded only by the time the
+record was submitted. Not seen: an edit to an existing comment or to another review, a
+re-request for review, an issue's title or labels. The call never sees
+those, so they do not force a review.
 
 Then post nothing and report one line: "PR #N already reviewed at
 `<sha>` (round R, <verdict>, by <by>, <record url>) — nothing new;
 `/reviewer-pr N full` to review anyway." A skip is no approval: it says
 only what the record already said. On a shared account a writer can post
-a record that passes every check, so the gate shows that one exists, not
-that its author read the diff — hence `by` in the line. Base movement
-alone is not new: it changes whether the PR can land, not what it says.
+a record that passes every condition, so the gate shows that one exists,
+not that its author read the diff — hence `by` in the line. Base
+movement alone is not new: it changes whether the PR can land, not what
+it says.
 
-Any failing check means review, and `record` is the one step 1 reads,
+Any false condition means review, and `record` is the one step 1 reads,
 even on an older head (see `_shared/re-review.md`). If the call fails or
 returns no `skip`, review. `/reviewer-pr <n> full` still makes the call
 — the record, its ids and its round come from it — and ignores `skip`.
 GitLab (unverified): the latest `versions` entry's `head_commit_sha`
-equals the SHA the latest `Verdict:` note names, and nothing — description,
-notes, discussions — changed after the note's read time.
+equals the SHA the latest `Verdict:` note names, and nothing —
+description, notes, discussions — changed after the note's read time.
 
 **Steps**
 
@@ -240,7 +254,8 @@ notes, discussions — changed after the note's read time.
    Calls that do not depend on each other go in one turn, here and below.
 
    - **A review record** (the gate's `record`, on any head; *Re-review*,
-     below) that passes its checks makes this a re-review: read `_shared/re-review.md`, then the
+     below) that passes `_shared/re-review.md`'s checks makes this a
+     re-review: read `_shared/re-review.md`, then the
      delta, not the whole PR
    - **No record, or one that fails** — now read the whole diff:
      `git diff origin/<base>...HEAD`
@@ -328,7 +343,7 @@ notes, discussions — changed after the note's read time.
    **Verdict:** approve | request changes | escalate
    **Reviewed:** `<full head sha>` on `<base>` · round <N> · full
    (<why, after round 1>) | delta from `<old sha>` · read <the gate's
-   time> · <who>-<model>
+   `read_at`> · <who>-<model>
    **Tests run locally:** <suite result — actual numbers>
    **Acceptance criteria:** N/M covered — 1 → `TestName`, 2 →
    verification (missing: <which>)
@@ -365,8 +380,12 @@ notes, discussions — changed after the note's read time.
    `--comment`. Its `**Verdict:**` line is then the verdict of record.
    `escalate` is always posted with `--comment`.
 
-   Inline comments (`gh api` review comments) for line-specific findings
-   where it helps the author; the summary body carries the verdict.
+   Inline comments for line-specific findings, where they help the author,
+   go **in the same review**, not on top of it: post through `gh api
+   repos/<o>/<r>/pulls/<n>/reviews --input <file>` with `commit_id`,
+   `body`, `event` (`COMMENT`, `APPROVE` or `REQUEST_CHANGES`) and a
+   `comments` array. A separate review for them counts as someone else's
+   activity and costs the next skip. The summary body carries the verdict.
 
 5. **Close the loop**
 

@@ -58,6 +58,9 @@ def rev(**kw):
     return {"id": "x", "body": "", "url": "", "state": "COMMENTED", "submittedAt": AFTER,
             "lastEditedAt": None, "authorAssociation": "MEMBER", "commit": {"oid": HEAD}, **kw}
 
+case("round number comes from the Reviewed line, not other prose",
+     lambda p, r: r.update(body=r["body"].replace("## Review\n", "## Review (supersedes round 9)\n", 1)), True,
+     lambda o: o["round"] == "2")
 case("quiet, record on head, nothing unread: may skip", lambda p, r: None, True,
      lambda o: (o["verdict"], o["round"], o["by"], o["read_at"]) ==
                ("request changes", "2", "reviewer-x-model", "2026-12-15T08:00:00Z"))

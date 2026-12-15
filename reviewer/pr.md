@@ -179,7 +179,7 @@ jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 'def t: fromdateiso8601;
      quiet: ($since != null and ($acts | all(t < $since)))}}
 | .skip = (.holds | all)
 | .verdict = ([.record.body // "" | scan("\\*\\*Verdict:\\*\\*\\s*([^\\n]+)")][0][0])
-| .round = ([.record.body // "" | scan("round ([0-9]+)")][0][0])
+| .round = ([.record.body // "" | scan("\\*\\*Reviewed:\\*\\*[^\\n]* round ([0-9]+)")][0][0])
 | .by = ([.record.body // "" | scan("· read [0-9TZ:-]{20} · (\\S+)")][0][0])'
 ```
 
@@ -217,10 +217,12 @@ record was submitted. Not seen: an edit to an existing comment or to another rev
 re-request for review, an issue's title or labels. The call never sees
 those, so they do not force a review.
 
-Then post nothing and report one line: "PR #N already reviewed at
-`<sha>` (round R, <verdict>, by <by>, <record url>) — nothing new;
-`/reviewer-pr N full` to review anyway." A skip is no approval: it says
-only what the record already said. On a shared account a writer can post
+When `skip` is true, stop: post nothing and report one line: "PR #N
+already reviewed at `<short sha>` (round R, <verdict>, by <by>, <record
+url>) — nothing new; `/reviewer-pr N full` to review anyway." A skip is
+not a review, so the own-PR rule and the draft note do not apply to it,
+and `read_at` goes unused. It is no approval: it says only what the
+record already said. On a shared account a writer can post
 a record that passes every condition, so the gate shows that one exists,
 not that its author read the diff — hence `by` in the line. Base
 movement alone is not new: it changes whether the PR can land, not what
@@ -415,7 +417,7 @@ description, notes, discussions — changed after the note's read time.
 
 **Re-review — the PR already carries a review record**
 
-When the gate's `record` is not null, read `_shared/re-review.md`
+When the gate's `record` is not null and `skip` is false, read `_shared/re-review.md`
 before reading any diff: it says whether the record can be trusted, how
 to read only what changed since, and when to review in full anyway. With
 no record, skip it. Never review from a record on memory of what such a

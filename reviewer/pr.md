@@ -141,7 +141,8 @@ Steps 1–3 still say what to read.
 1. **Read the PR, the issue and the whole diff — before any source file**
 
    ```bash
-   gh pr view <n> --json title,body,closingIssuesReferences,baseRefName,headRefOid,changedFiles,additions,deletions,reviews
+   gh pr view <n> --json title,body,author,isDraft,closingIssuesReferences,\
+   baseRefName,headRefName,headRefOid,changedFiles,additions,deletions,reviews
    gh issue view <linked-issue>
    gh pr checkout <n> && git fetch origin <base>   # own worktree
    git rev-parse HEAD                      # must equal headRefOid
@@ -154,6 +155,12 @@ Steps 1–3 still say what to read.
 
    - **A review record on the PR** (*Re-review*, below) that passes its
      checks makes this a re-review: read the delta, not the whole PR
+   - **No linked issue** — use one the PR body names. With none at all,
+     judge checks 1 and 5 against what the PR says it sets out to do, plus
+     the repo's contributing rules, and say so on the **Acceptance
+     criteria** line. A missing link alone does not block
+   - **A draft** is reviewed like any other; say it is a draft in the
+     report. Landing it stays held until the author marks it ready
    - **The diff comes from git** — `gh pr diff` / `glab mr diff` can be
      refused or cut short on a large change. `--stat`'s file count
      equals the tracker's `changedFiles`; if not, the base ref is stale
@@ -187,6 +194,11 @@ Steps 1–3 still say what to read.
      locally — the PR body's "all green" is a claim, the run is
      evidence. Send the output to a file and read the summary and the
      failures; the counts are the evidence, the passing log is not
+   - **A repo with no tests, linter or CI at all** (you looked) — say so
+     on the **Tests run locally** line, and run what the diff adds or
+     changes that can be run safely: its commands and examples, on
+     throwaway input. That meets the run-the-tests guardrail. A suite that
+     exists and will not run is different: **Not reviewed**, no approval
    - Map each acceptance criterion → the test that covers it; note any
      criterion with no test
    - Diff the test files specifically: were existing assertions
@@ -214,7 +226,7 @@ Steps 1–3 still say what to read.
 
    ```bash
    gh pr view <n> --json headRefOid    # still the head you read?
-   gh pr review <n> --approve | --request-changes --body "..."
+   gh pr review <n> --approve | --request-changes | --comment --body "..."
    ```
 
    The tracker stamps the review with the head at that moment; if it
@@ -224,7 +236,7 @@ Steps 1–3 still say what to read.
    ```markdown
    ## Review
 
-   **Verdict:** approve | request changes
+   **Verdict:** approve | request changes | escalate
    **Reviewed:** `<full head sha>` on `<base>` · round <N> · full | delta
    from `<old sha>` · <who>-<model>
    **Tests run locally:** <suite result — actual numbers>
@@ -234,6 +246,7 @@ Steps 1–3 still say what to read.
    the released version, whether the steps are runnable, and the release
    verification ticket the PR names with the row found on it (`#61, row
    #41 / PR #45`) — or "none">
+   **Escalated to a human:** <the question they must answer — or "no">
    **Docs impact:** <user-facing surface changed, and the page/issue that
    covers it — or "none">
    **Read beyond the diff:** `path` (why) · … — or "none"
@@ -255,6 +268,11 @@ Steps 1–3 still say what to read.
 
    No summary of what the PR does, no praise, nothing said twice.
 
+   **The tracker refuses the verdict** (GitHub will not let an account
+   approve or request changes on its own PR): post the same body with
+   `--comment`. Its `**Verdict:**` line is then the verdict of record.
+   `escalate` is always posted with `--comment`.
+
    Inline comments (`gh api` review comments) for line-specific findings
    where it helps the author; the summary body carries the verdict.
 
@@ -272,7 +290,10 @@ Steps 1–3 still say what to read.
    - **Request changes** with every blocking item concrete and actionable
    - **Escalate to a human** rather than deciding: architectural
      disagreements with the design doc, security-sensitive changes, or
-     anything where the honest verdict is "I'm not sure this is right"
+     anything where the honest verdict is "I'm not sure this is right".
+     Fill the **Escalated to a human** line; an escalated PR is never
+     approved. With something blocking too the verdict is `request
+     changes`, otherwise `escalate`
 
    > "Reviewed PR #N: <verdict>. Criteria coverage M/M, suite green
    > locally (X tests). Blocking: <count + one-liners, or none>."

@@ -253,7 +253,8 @@ Plan mode posts no command, as it posts no comment.
    | Draft, or a hold label (`merge-hold`, or the repo's own `do-not-merge` / `wip`) | **Held** — skip silently |
    | Opened by this session | **Not yours to merge** — flag for a human |
    | CI red on the head — a required check, or any check where none is required, in `failure` / `error` / `timed_out` — **whether or not anyone has reviewed it**. Exception: a stacked PR whose base PR is itself red is Waiting on dependency; the fix lands at the bottom of the stack | **Failing** — the author's; step 5 hands it back once per head |
-   | Any reviewer's latest review is "changes requested", or a GitLab `Verdict: changes requested` note with no later approve verdict | **Changes requested** — the author's |
+   | Any reviewer's latest review is "changes requested", or a GitLab `Verdict: changes requested` note with no later approve verdict, or the same in a comment review (`**Verdict:** request changes`, where the tracker refused the formal one) | **Changes requested** — the author's |
+   | The latest `**Verdict:**` on the head is `escalate` | **Waiting on review** — a human's, named on its `**Escalated to a human:**` line |
    | No approval, or the only approval is from the PR's author identity (same `${who}` — a shared account approving itself is not a review). Where a required approval-gate check exists (step 1), that check not yet passing on the head | **Waiting on review** — `/reviewer-pr`, or whoever the gate names |
    | Approved, but the approved commit is not the head, and a commit after it was pushed by someone other than this role's clean syncs | **Stale approval** — back to `/reviewer-pr` for the new commits |
    | Linked issue parked on a ❓ question, or a `Blocked by #N` whose PR is not merged — **unless** #N's contract slice is already merged to the base (its generated client is on base), which satisfies the dependency for a stub-built PR | **Waiting on dependency** |

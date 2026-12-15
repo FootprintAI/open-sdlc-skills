@@ -14,8 +14,9 @@ GitHub PR itself, not in chat.
 
 **Input**: A PR to review (e.g., `/reviewer-pr 23`). If omitted, list open
 PRs awaiting review and ask which one. `/reviewer-pr 23 full` reviews the
-whole PR even when the gate says nothing is new. Never review a PR you
-(this session) authored — flag it for a human instead.
+whole PR even when the gate says nothing is new. `/reviewer-pr 23
+findings` is *findings-only mode*, below. Never review a PR you (this
+session) authored — flag it for a human instead.
 
 **What this review checks — the team contract, in priority order**
 
@@ -218,7 +219,7 @@ re-request for review, an issue's title or labels. The call never sees
 those, so they do not force a review.
 
 When `skip` is true, stop: post nothing and report one line: "PR #N
-already reviewed at `<short sha>` (round R, <verdict>, by <by>, <record
+already reviewed at `<short sha>` (round R, <verdict, or "findings only">, by <by>, <record
 url>) — nothing new; `/reviewer-pr N full` to review anyway." A skip is
 not a review, so the own-PR rule and the draft note do not apply to it,
 and `read_at` goes unused. It is no approval: it says only what the
@@ -342,7 +343,7 @@ description, notes, discussions — changed after the note's read time.
    ```markdown
    ## Review
 
-   **Verdict:** approve | request changes | escalate
+   **Verdict:** approve | request changes | escalate  (findings mode: see below)
    **Reviewed:** `<full head sha>` on `<base>` · round <N> · full
    (<why, after round 1>) | delta from `<old sha>` · read <the gate's
    `read_at`> · <who>-<model>
@@ -414,6 +415,21 @@ description, notes, discussions — changed after the note's read time.
    On a Containarium connection the first line also names the path:
    `review: @containarium review (status <success|failure> on <short
    sha>)` or `review: local — command unavailable (<why>)`.
+
+**Findings-only mode** (`/reviewer-pr <n> findings`) is for runs where a
+`/reviewer-judge` decides what goes back to the author. The reviewer
+optimises for finding things and the evidence for them, not for the
+decision. Everything above and steps 1–3 run unchanged: the gate, the
+checks, the tests, the re-review. What changes is the posting. The body
+has no `**Verdict:**` line; `**Mode:** findings` stands in its place.
+Each finding keeps its id and evidence and adds a proposed severity
+(`[blocking]`, `[should]`, `[nit]`). It is posted as a comment (`event`
+`COMMENT`), never an approval or a change request, and step 5's verdict
+bullets are skipped: the closing line reads "Reviewed PR #N: findings
+only; proposed blocking: <count>". `**Escalated to a human**` stays, as a
+finding for the judge. A review with nothing to report says so. The
+record, the gate and the delta work as before; the gate's `verdict` is
+null for such a record.
 
 **Re-review — the PR already carries a review record**
 

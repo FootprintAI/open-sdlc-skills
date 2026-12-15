@@ -55,7 +55,9 @@ risk (default 2), `--reviewer-model <m>` and `--judge-model <m>`
 (default `fable` for both; the skills name no model), `--ci-wait <dur>`
 longest wait on one head's checks (default 30m), `--phase 1` to leave
 Phase 2 alone, `--no-merge` to stop each PR at *ready to land*,
-`--no-close` to leave the umbrella open, and `--allow-no-ci` with
+`--no-close` to leave the umbrella open, `--no-judge` to run without a
+judge (reviewers post verdicts, as `/reviewer-pr` does alone), and
+`--allow-no-ci` with
 `/merge-steward`'s meaning.
 
 **Typing this command is the merge instruction** `/reviewer-pr` and
@@ -158,8 +160,8 @@ never carried into another run or inferred from an earlier one.
    | `needs-decision`, or a ❓ row | **parked: question** (step 4 or 7) |
    | Open PR, approved on its head, CI green on that head | land (5a) |
    | Open PR, CI red on its head, or a judgment of *request changes* on its head | fix round (5b) |
-   | Open PR, reviewer verdict *request changes* on its head, not yet judged | judge (5c) |
-   | Open PR, no verdict on its head | review (5c) — after a push, a re-review from the last review record |
+   | Open PR, with a judge: a reviewer's findings on its head, not yet judged | judge (5c) |
+   | Open PR, no verdict and no findings on its head | review (5c) — after a push, a re-review from the last review record |
    | Open PR, checks pending | wait (5e) |
    | Live claim by a `${who}` this run did not spawn | **in progress elsewhere** — left alone |
    | Kept branch from an earlier parked or stalled attempt | implement (5d), with the branch as context |
@@ -253,10 +255,11 @@ never carried into another run or inferred from an earlier one.
 
    **c. Review what has a new head.** Spawn a reviewer under
    `--reviewer-model`, in a fresh context and its own worktree, with
-   exactly `/reviewer-pr <M>` and its own `${who}` (with `--reviewers N`,
-   N of them in parallel, each with its own `${who}`, the second onward
-   as `/reviewer-pr <M> full` — the first one's record would otherwise
-   make them skip) — no engineer report, no
+   exactly `/reviewer-pr <M> findings` and its own `${who}` — findings
+   only, no verdict, since a judge decides (with `--no-judge`, plain
+   `/reviewer-pr <M>`, whose verdict stands). With `--reviewers N`, N of
+   them in parallel, each with its own `${who}`, the second onward with
+   `full` added — the first one's record would otherwise make them skip — no engineer report, no
    summary from you, and no range: on a later round it finds the last
    review record on the PR and reads what changed since, by its own
    *Re-review* rules. It does not wait for green; its verdict and CI
@@ -270,7 +273,7 @@ never carried into another run or inferred from an earlier one.
    [should] the engineer did not take becomes a follow-up issue, filed
    by the reviewer.
 
-   **A reviewer's *request changes* is not yet an order.** Spawn a judge
+   **A reviewer's findings are not yet an order.** Spawn a judge
    under `--judge-model`, in a fresh context and its own worktree, with
    exactly `/reviewer-judge <M>` and its own `${who}` — never the
    reviewer's. It verifies each finding, sends back only the verified
@@ -283,8 +286,9 @@ never carried into another run or inferred from an earlier one.
    full review per push. `--rounds` bounds the fixes and `--reviews` the
    reviewer rounds; the judgment ends the loop when it approves,
    escalates, or finds a verified blocker with a budget used up (parked
-   for a human, step 6). Reviewer verdicts are advice while a judge runs;
-   only the judgment is acted on.
+   for a human, step 6). A reviewer's own verdict, from a run without
+   findings mode, is advice while a judge runs; only the judgment is
+   acted on.
 
    **d. Implement what is ready.** Up to `--max` at once, one worktree
    per issue, each `/engineer-implement #<N>` under its routed model —
@@ -384,6 +388,7 @@ never carried into another run or inferred from an earlier one.
 - Never review or judge under a model other than the configured ones
   (default Fable) without the human having said so at the gate or with
   the option, and never hand the reviewer or judge anything but the PR
+  (and its mode word: `findings`, `full`)
 - Never fix, amend or "just rebase away" a finding yourself, and never
   dispatch a fix past `--rounds` — park it
 - Never implement an issue that is not on the umbrella's list, and never

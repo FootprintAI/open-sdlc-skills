@@ -83,6 +83,7 @@ evidence — and **cycles iterate**: when one closes,
 /qa-verify             check the PR             → per-criterion verdict on the PR head
       ↓
 /reviewer-pr           check it                 → verified review on the PR page
+/reviewer-judge        is it good enough?       → verified blockers only; ends the review loop
       ↓
 /merge-steward         land it                  → synced, conflict-resolved, merged in order
       ↓                                            (runs on its own loop)
@@ -113,7 +114,7 @@ verified at every stage**.
 
 ## Quality management, specifically
 
-Quality here is not a review stage bolted on at the end; it's five
+Quality here is not a review stage bolted on at the end; it's eight
 independent evidence gates, each producing an artifact someone else can
 check:
 
@@ -128,7 +129,7 @@ check:
 | Defects are tracked | `/qa-issue-report` | One GitHub issue per finding, deduped and cross-linked |
 | The manual is true | `/writer-docs` | Every page stamped with the commit it was verified on; stale pages found by diffing their sources, re-running their commands, and sweeping reviews' `Docs impact:` lines |
 
-The recurring rule across all seven: **claims don't pass gates, artifacts
+The recurring rule across all eight: **claims don't pass gates, artifacts
 do.** A skill that cannot produce the evidence reports the gate as *not
 passed* rather than asserting success.
 
@@ -141,7 +142,7 @@ Each skill is a single markdown file at `<namespace>/<name>.md`, invoked as
 git clone https://github.com/FootprintAI/open-sdlc-skills.git
 cd open-sdlc-skills
 for f in */*.md; do
-  case "$f" in _shared/*) continue;; esac
+  case "$f" in _shared/*|docs/*) continue;; esac  # not skills
   ns=$(dirname "$f"); name=$(basename "$f" .md)
   mkdir -p ~/.claude/skills/"$ns-$name"
   cp "$f" ~/.claude/skills/"$ns-$name"/SKILL.md

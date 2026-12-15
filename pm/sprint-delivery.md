@@ -19,21 +19,12 @@ and refactoring are Phase 2 — scheduled only after the flow demonstrably
 works, usually the following week.
 
 **Verification principle — batch it, one version at a time:** some issues
-can't be proven done by CI; they need a running environment. Those are marked
-at scoping time and verified **together, against one deployed version**,
-after the release that carries them — never one issue at a time. Verifying
-issue by issue means redeploying dev per issue, so dev is never running
-one known version and nobody can say what's on it — and where the
-environment is provisioned on demand and torn down after, it means paying
-for one provision per issue instead of one per release. Verification
-follows the release, not the sprint: each flagged issue gets a row on the
-repo's **release verification ticket** (`_shared/verification.md`), with
-its **Sprint** column naming this umbrella, and the umbrella only links
-the ticket. A row is a follow-up, not a gate: a flagged issue's PR merges
-and ships as soon as it is approved and green, and the check happens
-after the release. Work outside any sprint — a one-off issue, a hotfix,
-an issue a standalone skill filed — has its row on the same ticket
-(**Sprint** `—`), and the same pass reads it.
+can't be proven done by CI; they need a running environment. Those are
+marked at scoping time, each with a row on the repo's **release
+verification ticket** whose **Sprint** column names this umbrella; the
+umbrella only links the ticket. The rule itself — a follow-up, never a
+merge gate; one row per item; one batched pass on the released version —
+is `_shared/verification.md`.
 
 **Clarification principle — ask everything once, before the run:** some
 issues can't be implemented without a human deciding something — missing
@@ -175,8 +166,7 @@ weekly progress update instead of planning a new sprint.
    what the item's row on the next release verification ticket condenses
    — written at flag time, in step 4, once the umbrella has a number for
    the row's **Sprint** column. They change nothing about when the PR
-   merges: `needs-verification` is never a reason to hold a PR, and never
-   a reason to deploy one issue alone so it can be checked.
+   merges (Guardrails).
 
    Then read each scoped issue **as the implementer will** and write down
    every point where they would have to guess. The test is concrete: could
@@ -380,14 +370,9 @@ weekly progress update instead of planning a new sprint.
      next sprint
    - Report merged-but-unverified work as **shipped, awaiting
      verification** — its own line, not under *Blocked* and not under
-     *Done*. It becomes a problem only past the thresholds in
-     `_shared/verification.md`, whose clock starts at the tag: a cut tag
-     with no deploy record for its commit, or a deploy of the tag's
-     commit with no pass run. Rows on the next ticket are waiting for a
-     cut and are never overdue. Name an overdue one and ask DevOps for
-     the deploy of the tag or QA for the pass — the fix is one deploy
-     for the batch, never a per-issue deploy that leaves dev on an
-     unknown version
+     *Done*. It is overdue only past the thresholds in
+     `_shared/verification.md` (*Reporting it*): name an overdue one and
+     ask DevOps for the deploy of the tag or QA for the pass
    - If a task stalled all week: flag it explicitly with what decision or
      help is needed — a silent stalled task is a PM failure
 
@@ -400,14 +385,12 @@ weekly progress update instead of planning a new sprint.
      a **Source** cell, with **Sprint** naming this umbrella, on one of
      the repo's release verification tickets. Rows still ⏳ or 🔍 do not
      hold the close and nothing is carried: the rows live on the release
-     ticket, not on the umbrella, so closing the umbrella loses none of
-     them, and they are checked by the post-release pass on the version
-     that carries them (`_shared/verification.md`). A flagged issue with
-     no row is the one thing to settle here: not yet merged → write its
-     row on the next ticket now (step 4); already merged → report it as
-     unrecorded and hand it to `/release-verify refresh`, which places
-     the row by its merge commit. Do not close over an item that is
-     recorded nowhere and reported nowhere
+     ticket, not on the umbrella (`_shared/verification.md`). A flagged
+     issue with no row is the one thing to settle here: not yet merged →
+     write its row on the next ticket now (step 4); already merged →
+     report it as unrecorded and hand it to `/release-verify refresh`,
+     which places the row by its merge commit. Do not close over an item
+     that is recorded nowhere and reported nowhere
    - Post a closing summary comment: shipped vs. planned, where the
      sprint's verification rows stand (ticket, counts by status, any
      unrecorded item), what carried over and why
@@ -431,23 +414,15 @@ weekly progress update instead of planning a new sprint.
   state (linked PR merged, acceptance criteria met)
 - "The flow works" requires evidence (demo, screenshot, e2e report link) —
   a checked box is not proof
-- **Verification is batched, never piecemeal.** Never ask for a deploy of
-  one issue so it can be verified alone, and never accept a verification
-  result that doesn't name the environment and commit it ran on. The dev
-  environment runs one known version per cycle; that is the point
-- A merged PR is not a verified issue. A flagged issue's row stays open
-  on the release verification ticket until a pass stamps it, even when
-  the issue is closed by its PR — closing on merge is fine, calling it
-  verified on merge is not; the merge only advances the label to
-  `awaiting-verification`
-- **Verification is never a merge gate.** Never ask that a
-  `needs-verification` PR wait for its check before merging, and never
-  report a merged-but-unverified issue as blocked or not done — it is
-  *shipped, awaiting verification*, with its row saying what and where.
-  An item recorded nowhere is a requested change from `/reviewer-pr`;
-  `/merge-steward` never holds for verification, and `/release-verify`
-  catches anything unrecorded before the post-release pass
-  (`_shared/verification.md`)
+- **Verification is batched, never piecemeal, and never a merge gate**
+  (`_shared/verification.md`). Never ask for a deploy of one issue so it
+  can be verified alone, never ask that a `needs-verification` PR wait
+  for its check before merging, and never accept a verification result
+  that doesn't name the environment and commit it ran on
+- A merged PR is not a verified issue: closing the issue on merge is
+  fine, calling it verified on merge is not. Never report a
+  merged-but-unverified issue as blocked or not done — it is *shipped,
+  awaiting verification*, with its row saying what and where
 - Every verification item has exactly one row, on the release
   verification ticket. This skill writes it at scoping time with
   **Sprint** naming the umbrella, never keeps a copy on the umbrella, and

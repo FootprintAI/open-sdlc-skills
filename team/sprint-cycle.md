@@ -19,59 +19,36 @@ reviewed, fixed and landed in one run, use `/team-sprint-run <sprint>`,
 then come back here for `deploy`, `release` and `verify`.
 
 Run a **complete sprint cycle** as five chained roles with a hard hand-off
-between each:
+between each, every role under its own contract:
 
-1. **The project manager scopes** — nothing is implementable until the PM
-   stage has committed it to the sprint umbrella. Scoping authority lives
-   with the PM voice of this skill, following the `/pm-sprint-delivery`
-   contract: flow-first prioritization, one umbrella, one child issue per
-   task.
-2. **Engineers implement automatically** — every issue the PM scoped gets
-   routed to the model tier it needs (`model:*` label + rationale),
-   implemented in its own git worktree under that model via the
-   `/engineer-implement` contract, and tracked back on the umbrella.
-3. **DevOps releases to dev** — once the scope's PRs merge, the cycle's
-   result is deployed to the dev environment via the `/devops-deploy`
-   contract and its health checked there.
-4. **Release manager cuts the release** — once the PM closes the cycle on
-   a green dev deploy, the release manager voice of this skill cuts a
-   real release via the `/release-cut` contract: semver tag pushed to the
-   codebase and GitHub, release notes drafted from the cycle's merged
-   PRs, and the release image build workflow triggered — once per
-   version.
-5. **QA verifies what shipped, after the release** — the issues CI
-   couldn't prove done are verified together against the released
-   version via `/release-verify released` → `/qa-sprint-verify`, never
-   one issue at a time and never as a gate on the cut. A failure is fixed
-   on `main` and shipped as the next patch release; the tag never moves.
+1. **The project manager scopes** (`/pm-sprint-delivery`; steps 1–2, 5
+   and 7) — nothing is implementable until the PM stage has committed it
+   to the sprint umbrella.
+2. **Engineers implement automatically** (`/engineer-implement`; steps
+   3–4) — every scoped issue, each in its own git worktree under its
+   routed model tier.
+3. **DevOps releases to dev** (`/devops-deploy`; step 6) — once the
+   scope's PRs merge.
+4. **Release manager cuts the release** (`/release-cut`; step 8) — once
+   the PM closes the cycle on a green dev deploy.
+5. **QA verifies what shipped, after the release** (`/release-verify
+   released` → `/qa-sprint-verify`; step 9) — never one issue at a time
+   and never as a gate on the cut.
 
-The umbrella issue is the contract across all five stages: the PM writes
-scope onto it (and each verification item's row onto the release
-verification ticket the umbrella links — `_shared/verification.md`),
-engineers pull work off it and report PRs back, DevOps posts the dev
-deploy's commit + URL (which flips the ticket's rows in that commit to
-*ready to verify*), the release manager posts the cut tag + build result,
-and QA's post-release pass — run against, and recorded on, the release
-verification ticket — is summarized here, stamped with the tag commit, as
-the cycle's final entry.
+The umbrella issue is the contract across all five stages: each stage
+reads its work off it and posts its result back — scope, PRs, the dev
+deploy's commit + URL, the cut tag + build result, and the post-release
+pass's summary as the cycle's final entry.
 
 **One version on dev per cycle.** The dev environment is shared, so it
 carries the cycle's deployed commit and nothing else: no per-issue
-deploys, no branch pushed to dev "just to check something". That is what
-makes a single verification pass meaningful — every result names the same
-commit.
+deploys, no branch pushed to dev "just to check something".
 
-**Merge and ship first; verify after.** A `needs-verification` row is a
-follow-up, not a gate on the stages before it. The engineer stage opens
-the PR with its verify steps, `/reviewer-pr` requests changes if the item
-is recorded nowhere, `/merge-steward` lands it as soon as it is approved
-and green (it reads CI and reviews, never verification state), the DevOps
-stage deploys whatever merged, and the release stage cuts whatever
-deployed — none of them waits for a check that, by definition, can only
-happen once the change is released (`_shared/verification.md`). Between
-the merge and the post-release pass the issue is **shipped, awaiting
-verification** — the umbrella shows it as that, not as blocked and not as
-done.
+**Merge and ship first; verify after** (`_shared/verification.md`). A
+`needs-verification` row is a follow-up, not a gate on any stage here.
+Between the merge and the post-release pass the issue is **shipped,
+awaiting verification** — the umbrella shows it as that, not as blocked
+and not as done.
 
 **Input**: Run bare (`/team-sprint-cycle`) to advance the cycle as far
 as it can go without a human or another role — each invocation does the
@@ -106,33 +83,22 @@ target (defaults to whatever `/devops-deploy` calls its non-prod rung —
 publish without pausing for confirmation (off by default — see step 8).
 
 **Continuous mode**: pair with the loop harness —
-`/loop 15m /team-sprint-cycle` — and the cycle runs itself: the PM stage
-scopes newly-ready issues in as they arrive (e.g., defects filed by
-`/qa-issue-report`), the engineer stage works the scope in priority order,
-DevOps releases merged work to dev as it lands, the umbrella stays
-current, a finished-and-deployed scope triggers close-out, closing hands
-straight to the release manager stage — which cuts the release once
-you've turned on `--auto-release`, or otherwise leaves a confirmation
-waiting for you before the next `/loop` tick — and the tag hands to the
-post-release pass, which verifies the cycle's `needs-verification` issues
-against that one released commit.
+`/loop 15m /team-sprint-cycle` — and the cycle runs itself, each tick
+doing the next thing as above: the PM stage scopes newly-ready issues in
+as they arrive (e.g., defects filed by `/qa-issue-report`), and the
+release manager stage cuts the release once you've turned on
+`--auto-release`, or otherwise leaves a confirmation waiting for you
+before the next `/loop` tick.
 
 **The gate before continuous mode: no open questions.** An unattended
 cycle has nobody to ask, so everything it would have asked is asked
-first. The PM stage records every point an implementer would have to
-guess as a row on the umbrella's **Open questions** section (per the
-`/pm-sprint-delivery` contract, with the default the agent would
-otherwise assume), and a loop invocation refuses to advance while any row
-is ❓ open: it reports the rows and their defaults and stops, so the human
-answers them in one sitting rather than being pinged one issue at a time
-for a week. If the team has a runtime readiness check (an agent-environment
-skill that proves the deploy and verify tools work), a `not ready` verdict
-is a gate too — "does dev have a backend the CP can create boxes on?" is
-a question, and the readiness matrix is where it gets answered. Once the
-loop is running, a question found mid-implementation **parks that issue
-and the loop moves on** (step 3); it never stalls the cycle and it is
-never answered by guessing. Single-step interactive invocations are not
-gated — a human is present to answer.
+first: a loop invocation refuses to advance while any row on the
+umbrella's **Open questions** is ❓ open, or while the team's runtime
+readiness check, if it has one (an agent-environment skill that proves
+the deploy and verify tools work), says `not ready`. Step 1 applies the
+gate; a question found once the loop is running parks its issue (step 3).
+Single-step interactive invocations are not gated — a human is present to
+answer.
 
 **Model routing rubric** (engineer stage)
 
@@ -188,8 +154,7 @@ underpowered.
      (**Sprint** naming this umbrella, ⏳ awaiting deploy), which the
      umbrella links. This happens at scoping time, not when the issue
      merges — step 9's post-release pass can only batch what was
-     flagged. The flag
-     changes when the issue is *checked*, never when its PR merges
+     flagged
    - An issue is scope-eligible only when it is **ready**: not blocked
      (a `Blocked by` whose PR is merged or at least open counts as ready
      — the engineer stage stacks on an open one; a blocker with no PR
@@ -383,30 +348,24 @@ underpowered.
 6. **DevOps stage — release the cycle's merged work to dev (mode:
    deploy, or automatically once the scope's PRs are merged)**
 
-   Closing on unverified code is paperwork, not delivery — before the
-   cycle closes, ship what it built. "Merged" is the trigger: the deploy
-   never waits for verification rows to be checked, because it is what
-   makes them checkable.
+   Before the cycle closes, ship what it built. "Merged" is the trigger:
+   the deploy never waits for verification rows to be checked, because it
+   is what makes them checkable.
 
-   - Follow the `/devops-deploy` contract in full: **committed state
-     only** (a dirty tree or an untested commit does not deploy), sync
-     the merged commit to the target container so remote == committed
-     state exactly, run the service, and verify — health check / core
-     route responding, metrics sane
+   - Follow the `/devops-deploy` contract in full, for the merged commit
+     of `main`
    - Target the **dev** rung (`/devops-deploy <service> to dev`, or
      `demo` if that's what this repo calls its non-prod environment via
-     `--env`) — this skill never deploys to prod; prod stays a separate,
-     human-confirmed `/devops-deploy` call outside the cycle
+     `--env`) — never prod (Guardrails)
    - If a merged issue is user-facing, a quick `/qa-e2e-test` happy-path
      pass against the deployed dev URL is the deploy's proof, exactly as
      the `/devops-deploy` contract calls for
-   - Record the deployed commit + dev URL as a comment on the umbrella,
-     and, per the `/devops-deploy` contract, post the deploy record on
-     every open release verification ticket with a row that commit
-     contains and flip those rows ⏳ → 🔍 — whichever sprint scoped
-     them, since the environment carries them all. This is the evidence
-     step 7's closing summary points to and step 9's pass runs against
-     (the tag commit is this commit when nothing merges in between)
+   - Record the deployed commit + dev URL as a comment on the umbrella;
+     the deploy record on the release verification tickets, and their
+     rows' ⏳ → 🔍, are written per the `/devops-deploy` contract. This
+     is the evidence step 7's closing summary points to and step 9's
+     pass runs against (the tag commit is this commit when nothing
+     merges in between)
    - **No deployable service** (library, CLI-only project): skip this
      step, say so explicitly in the umbrella comment and the closing
      summary, and move straight to close
@@ -435,11 +394,9 @@ underpowered.
      with **Sprint** naming this umbrella, and list those rows as they
      stand — ticket, status, the commit each needs — under **Release
      verification**. Nothing is carried or copied at close: the rows
-     live on the ticket, not the umbrella, so closing loses none, and
-     `/release-verify` settles at `released` which of them are in the
-     tag (the rest roll forward to the next ticket). A flagged issue
-     with no row is named there as unrecorded, owner `/release-verify`;
-     it does not hold the close, and step 9 gets it a row before the pass
+     live on the ticket, not the umbrella. A flagged issue with no row
+     is named there as unrecorded, owner `/release-verify`; it does not
+     hold the close, and step 9 gets it a row before the pass
    - Post a closing summary: shipped vs. scoped, escalations that
      happened (and what that says about the routing rubric), carry-overs,
      the dev deploy evidence from step 6 (commit + URL, or the
@@ -461,28 +418,20 @@ underpowered.
      the no-deployable-service note) — refuse to cut against an unclosed
      or undeployed cycle. Verification is **not** a precondition: open
      rows ride the release to step 9
-   - Scope the release to what this cycle actually merged: find the last
-     tag, infer the semver bump (major/minor/patch) from the scoped
-     issues' labels and PR content, and draft categorized release notes
-     (Added / Fixed / Documentation / Internal) from the cycle's merged
-     PRs
+   - Scope the release to what this cycle actually merged; the semver
+     bump and the categorized release notes come from those PRs, as
+     `/release-cut` specifies
    - **Confirm before publishing, unless `--auto-release` was passed** —
      cutting a tag and triggering a build is a publish action, visible
      externally and awkward to undo, so it pauses for a yes by default.
      With `--auto-release` (an explicit, standing user choice — never
      assumed), skip the pause but still record the version and rationale
      for later audit
-   - Tag the codebase (`git tag` + `git push`) and GitHub
-     (`gh release create`) at the **same commit** — verify they match.
-     One tag, one build per version: a version is never retagged or
-     rebuilt
-   - Trigger the release image build workflow (or confirm a tag-push
-     trigger already started it), watch it to completion, and report
-     pass/fail — a red build makes this a **failed** release, not a
-     tagged one
-   - In the same step that tags, `/release-cut` records the tag on this
-     release's verification ticket and opens the next one — a merge that
-     lands after the tag still has a home
+   - The cut itself is `/release-cut`'s: the tag on the codebase and
+     GitHub at the same commit, the release image build watched to
+     completion — a red build makes this a **failed** release, not a
+     tagged one — and, in the same step that tags, the tag recorded on
+     this release's verification ticket and the next ticket opened
    - Comment the cut (version, tag URL, release URL, build run result,
      and both tickets — this release's and the next) on the umbrella
      issue, then hand the tag to step 9
@@ -494,29 +443,21 @@ underpowered.
    version (mode: verify, or automatically once the tag exists)**
 
    The cycle's verification items (`awaiting-verification` since their
-   merge) have been waiting on exactly this: a known, released version
-   on a shared environment. Verify them together, never as they merge,
-   and only after the cut:
+   merge) are verified together, never as they merge, and only after the
+   cut:
 
-   - Run `/release-verify released --tag vX.Y.Z --env dev`. It settles
-     which rows are in the tag by merge-commit ancestry (the rest roll
-     forward to the next ticket), gets every unrecorded
-     `awaiting-verification` item in the tag its row, reads
-     `/devops-deploy`'s record for the tag's commit on dev — step 6's
-     deploy *is* that record when nothing merged between it and the cut;
-     otherwise it asks DevOps to deploy the tag first — and triggers the
-     one `/qa-sprint-verify --env dev --commit <tag-commit>` pass. One
-     pass, one commit, the rows of the tag's release verification ticket
-     (`_shared/verification.md`): rows from another sprint or from none
-     (**Sprint** `—`) ride the same release and are checked in the same
-     pass
-   - Results land on the ticket's rows, stamped with the tag commit, and
-     `awaiting-verification` comes off each issue whose row is ✅ or ❌;
-     ❌ items become defects via `/qa-issue-report`, cross-linked to
-     the issue they came from and marked `Found after release`
-   - **A ❌ never moves the tag.** The defect is **next cycle's scope**
-     (route it a `model:*` tier per step 2, work it through step 3), and
-     the fix ships as the next patch release `vX.Y.Z+1` — the next
+   - Run `/release-verify released --tag vX.Y.Z --env dev` and follow
+     its contract: it settles the tag's rows, reads `/devops-deploy`'s
+     record for the tag's commit on dev — step 6's deploy *is* that
+     record when nothing merged between it and the cut; otherwise it
+     asks DevOps to deploy the tag first — and triggers the one
+     `/qa-sprint-verify --env dev --commit <tag-commit>` pass. One pass,
+     one commit, the rows of the tag's release verification ticket,
+     whichever sprint scoped them
+   - **A ❌ never moves the tag.** It is a defect (`/qa-issue-report`);
+     the defect is **next cycle's scope** (route it a `model:*` tier per
+     step 2, work it through step 3), and the fix ships as the next
+     patch release `vX.Y.Z+1` — the next
      invocation's PM stage opens that cycle with the defect first. A
      blocker-severity ❌ is reported as such on the release verification
      ticket; whether to roll prod back to the previous tag is the
@@ -530,15 +471,13 @@ underpowered.
      `/release-verify` says so and closes the tag's ticket — an empty
      ticket is a legitimate result, an unchecked one is not
    - **Docs on the same commit.** While the environment is up on the
-     released version, run `/writer-docs audit --env dev`: it diffs every
-     manual page's sources since the commit it was last verified on,
-     re-runs the README's commands, and sweeps this cycle's merged PRs for
-     `Docs impact:` lines. Stale pages become `docs` issues; those caused
-     by *this cycle's* merged work go into the next cycle's scope with the
-     defects (the writer requests its screenshots from `/qa-e2e-test`
-     against this same released commit, so figures and verification
-     results carry one version). The environment is not torn down until
-     the writer's screenshot requests for this cycle's pages are ✅ or ⚠️
+     released version, run `/writer-docs audit --env dev`. Stale pages
+     become `docs` issues; those caused by *this cycle's* merged work go
+     into the next cycle's scope with the defects (the writer requests
+     its screenshots from `/qa-e2e-test` against this same released
+     commit, so figures and verification results carry one version). The
+     environment is not torn down until the writer's screenshot requests
+     for this cycle's pages are ✅ or ⚠️
    - **Per-pass environment**: if step 6 provisioned the environment for
      this pass (its deploy comment says so), the pass is what releases
      it — once `/qa-sprint-verify` reports the results posted and every
@@ -561,13 +500,11 @@ underpowered.
 A cut release is a tagged, built artifact — not a prod rollout. Nothing in
 this skill, in either invocation mode, ever deploys to prod or triggers
 `/loop` to do so. When a cut release is ready to ship to users, run
-`/devops-deploy <service> to prod` yourself: it names the exact commit/tag
-going out, checks a recent backup exists, and waits for your explicit
-confirmation per the `/devops-deploy` contract — the same gate a human
-release would go through. Point it at the tag this skill just cut
-(`/devops-deploy <service> to prod` deploying commit `vX.Y.Z`), and treat
-"cut" and "shipped to prod" as two different questions with two different
-answers.
+`/devops-deploy <service> to prod` yourself, pointed at the tag this
+skill just cut (deploying commit `vX.Y.Z`): its contract names the exact
+commit going out, checks a recent backup exists, and waits for your
+explicit confirmation. "Cut" and "shipped to prod" are two different
+questions.
 
 **Guardrails**
 
@@ -594,23 +531,14 @@ answers.
   folded into one big issue
 - Escalate, never downgrade: a `model:*` label only moves up while work
   is in flight; re-triaging downward requires the user's say-so
-- **Verification is batched, one deployed version at a time.** Never
+- **Verification is batched, one deployed version at a time, and never
+  gates a merge or the dev deploy** (`_shared/verification.md`). Never
   deploy a single issue to dev so it can be verified alone, never split a
-  pass across two commits, and never redeploy while a pass is running. An
-  urgent verification is answered by the next release and its pass over
-  the whole batch — the shared environment's known version is the asset
-  here
-- A merged PR is not a verified issue: the merge advances the label to
-  `awaiting-verification`, and the item's row stays open on the release
-  verification ticket until a pass stamps it with the commit it was
-  verified on
-- **Verification never gates a merge or the dev deploy.** No stage waits
-  for a verification row to be checked before landing or shipping the PR
-  behind it; a `needs-verification` PR that is approved and green is
-  merged and deployed like any other, and reported as *shipped, awaiting
-  verification* until the pass. The one hold is `/reviewer-pr`'s, on an
-  item with no row on the release verification ticket
-  (`_shared/verification.md`)
+  pass across two commits, and never redeploy while a pass is running. No
+  stage waits for a verification row to be checked before landing or
+  shipping the PR behind it; a merged PR is not a verified issue, and it
+  is reported as *shipped, awaiting verification* until a pass stamps its
+  row
 - **No unattended cycle over open questions.** Continuous mode does not
   scope, route, or implement while the umbrella has a ❓ row or the
   runtime readiness check says `not ready`; it reports and stops. A

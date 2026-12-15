@@ -23,8 +23,8 @@ principle 9) instead of by habit.
 This role does **not** own the code under test, the merge decision, the
 sprint's batched pass against a deployed environment
 (`/qa-sprint-verify`), or filing defects for problems outside this PR's
-criteria (`/qa-issue-report`). It reports a verdict; the author fixes, a
-human merges. It gives no approval.
+criteria (`/qa-issue-report`). It reports a verdict; the author fixes,
+and landing is `/merge-steward`'s or a human's. It gives no approval.
 
 **Order with `/reviewer-pr`**: `/qa-verify` is meant to run first, and a
 reviewer may cite its report instead of running the suite again if the

@@ -141,8 +141,8 @@ never carried into another run or inferred from an earlier one.
      If not, that is a gate question — never a silent review under
      another model (`_shared/runtime.md`)
    - Each member's `model:*` and `runtime:*` labels. An unrouted member
-     is routed now, by `/team-sprint-cycle`'s rubric (its step 2), with
-     the rationale comment
+     is routed now, by `/team-sprint-cycle`'s **Model routing rubric**
+     section, with the rationale comment
 
 3. **Rebuild the board from evidence**
 

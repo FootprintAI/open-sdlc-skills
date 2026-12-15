@@ -49,10 +49,14 @@ or a bare `57`, resolved in step 1. Mode `plan` (`/team-sprint-run plan
 57`) runs steps 1–3, prints the gate's questions and the order, and
 writes nothing. Options: `--repo owner/name`, `--max N` implementations
 running at once (default 2), `--rounds N` fix rounds per PR (default 3),
-`--ci-wait <dur>` longest wait on one head's checks (default 30m),
-`--phase 1` to leave Phase 2 alone, `--no-merge` to stop each PR at
-*ready to land*, `--no-close` to leave the umbrella open, and
-`--allow-no-ci` with `/merge-steward`'s meaning.
+`--reviewers N` reviewers per new head (default 1), `--reviews N`
+reviewer rounds per PR — the first, plus any a judge asks for on new
+risk (default 2), `--reviewer-model <m>` and `--judge-model <m>`
+(default `fable` for both; the skills name no model), `--ci-wait <dur>`
+longest wait on one head's checks (default 30m), `--phase 1` to leave
+Phase 2 alone, `--no-merge` to stop each PR at *ready to land*,
+`--no-close` to leave the umbrella open, and `--allow-no-ci` with
+`/merge-steward`'s meaning.
 
 **Typing this command is the merge instruction** `/reviewer-pr` and
 `/merge-steward` both ask for — for this run, for this sprint's PRs, and
@@ -132,9 +136,10 @@ never carried into another run or inferred from an earlier one.
      | A merge queue | enqueue, per `/merge-steward`; the queue merges |
      | No CI at all | no merges unless the user passes `--allow-no-ci` |
 
-   - **Fable is available** to spawn (the Agent tool's `model` override,
-     or `claude --model fable`). If not, that is a gate question — never
-     a silent review under another model (`_shared/runtime.md`)
+   - **The reviewer and judge models are available** to spawn (default
+     Fable; the Agent tool's `model` override, or `claude --model <m>`).
+     If not, that is a gate question — never a silent review under
+     another model (`_shared/runtime.md`)
    - Each member's `model:*` and `runtime:*` labels. An unrouted member
      is routed now, by `/team-sprint-cycle`'s rubric (its step 2), with
      the rationale comment
@@ -152,7 +157,8 @@ never carried into another run or inferred from an earlier one.
    | Closed with no merged PR | none — **closed by hand**; named as such in the summary, never reported as landed |
    | `needs-decision`, or a ❓ row | **parked: question** (step 4 or 7) |
    | Open PR, approved on its head, CI green on that head | land (5a) |
-   | Open PR, CI red on its head, or changes requested on its head | fix round (5b) |
+   | Open PR, CI red on its head, or a judgment of *request changes* on its head | fix round (5b) |
+   | Open PR, reviewer verdict *request changes* on its head, not yet judged | judge (5c) |
    | Open PR, no verdict on its head | review (5c) — after a push, a re-review from the last review record |
    | Open PR, checks pending | wait (5e) |
    | Live claim by a `${who}` this run did not spawn | **in progress elsewhere** — left alone |
@@ -222,9 +228,11 @@ never carried into another run or inferred from an earlier one.
    **b. Send back what failed.** For a PR with red CI on its head (read
    the failure as `/merge-steward` step 5 does — rerun once if it is
    infrastructure, leave it if the base is red for the same job) or a
-   *request changes* verdict on its head: dispatch
+   judgment of *request changes* on its head: dispatch
    `/engineer-implement fix <M>` under the issue's routed model, pointing
-   at the hand-back or the review on the PR. Each dispatch is one
+   at the hand-back or at the judgment's **Send back** list — only what
+   the judge verified as BLOCKING goes back; the reviewer's other
+   findings do not. Each dispatch is one
    **round**; count them from the signed `fixed …` comments on the PR,
    so the count survives a re-run. Two red hand-backs under one tier
    escalate the tier, per `/team-sprint-cycle` step 4 — escalation does
@@ -237,12 +245,18 @@ never carried into another run or inferred from an earlier one.
      the same finding (its id, still open in two consecutive review
      records) comes back on two consecutive heads — that is a
      disagreement for a human, not a third round
-   - the reviewer escalated to a human (security-sensitive, a
-     design-doc disagreement, "not sure this is right")
+   - the reviewer or the judge escalated to a human (security-sensitive,
+     a design-doc disagreement, "not sure this is right")
+   - `--reviews` is used up and a verified BLOCKING item is still open
+   - every BLOCKING item in the judgment is under **For a person** — park
+     the issue with the judgment linked, and dispatch no fix
 
    **c. Review what has a new head.** Spawn a reviewer under
-   `model: fable`, in a fresh context and its own worktree, with exactly
-   `/reviewer-pr <M>` and its own `${who}` — no engineer report, no
+   `--reviewer-model`, in a fresh context and its own worktree, with
+   exactly `/reviewer-pr <M>` and its own `${who}` (with `--reviewers N`,
+   N of them in parallel, each with its own `${who}`, the second onward
+   as `/reviewer-pr <M> full` — the first one's record would otherwise
+   make them skip) — no engineer report, no
    summary from you, and no range: on a later round it finds the last
    review record on the PR and reads what changed since, by its own
    *Re-review* rules. It does not wait for green; its verdict and CI
@@ -255,6 +269,22 @@ never carried into another run or inferred from an earlier one.
    independence. [should] findings and nits never hold a merge; a
    [should] the engineer did not take becomes a follow-up issue, filed
    by the reviewer.
+
+   **A reviewer's *request changes* is not yet an order.** Spawn a judge
+   under `--judge-model`, in a fresh context and its own worktree, with
+   exactly `/reviewer-judge <M>` and its own `${who}` — never the
+   reviewer's. It verifies each finding, sends back only the verified
+   BLOCKING ones, and posts its judgment on the PR; **its verdict is the
+   verdict of record on that head**. After the engineer's fix the next
+   pass runs the judge again (not the reviewer): it checks the BLOCKING
+   items against the new lines, and asks for a `/reviewer-pr` round only
+   when those lines bring material new risk. So a PR takes one review,
+   one judgment, and one fix-and-judge round per verified blocker, not a
+   full review per push. `--rounds` bounds the fixes and `--reviews` the
+   reviewer rounds; the judgment ends the loop when it approves,
+   escalates, or finds a verified blocker with a budget used up (parked
+   for a human, step 6). Reviewer verdicts are advice while a judge runs;
+   only the judgment is acted on.
 
    **d. Implement what is ready.** Up to `--max` at once, one worktree
    per issue, each `/engineer-implement #<N>` under its routed model —
@@ -351,8 +381,9 @@ never carried into another run or inferred from an earlier one.
   and it is a human's
 - Never work around a merge the runtime's permission system refused.
   One attempt; then the human lands
-- Never review under a model other than Fable without the human having
-  said so at the gate, and never hand the reviewer anything but the PR
+- Never review or judge under a model other than the configured ones
+  (default Fable) without the human having said so at the gate or with
+  the option, and never hand the reviewer or judge anything but the PR
 - Never fix, amend or "just rebase away" a finding yourself, and never
   dispatch a fix past `--rounds` — park it
 - Never implement an issue that is not on the umbrella's list, and never

@@ -55,8 +55,10 @@ context, not the reviewer's.
    later one reports resolved is checked once, cheaply, on this head (a
    read or a run), not taken on the later reviewer's word and not
    re-investigated; the answers go in one DISMISSED row, "already
-   handled". A reviewer's **Escalated to a human** line is a finding too:
-   give it an id and class it under step 4
+   handled". A reviewer's **Escalated to a human: yes** is a finding too:
+   give it an id and class it NEEDS_VERIFICATION (material) unless you
+   show with evidence that the concern is wrong — a reviewer's escalation
+   is never dropped as a preference
 
 2. **Deduplicate and settle disagreements** — findings with the same
    root cause (the same defect, or the same line reached from two

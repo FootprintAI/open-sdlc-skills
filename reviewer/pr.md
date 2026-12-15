@@ -1,6 +1,6 @@
 ---
 name: "Reviewer: PR"
-description: Act as a code reviewer for a pull request, skipping one with nothing new since its last review, verifying it against the team's own contract — issue acceptance criteria covered by tests, test-first evidence, proto-as-source-of-truth, strict typing, scope matching the issue, no weakened tests. Reads the whole diff once and then only what the diff sends it to; a re-review starts from the review record the last round left on the PR and reads what changed since. Reviews on the PR page; approves, requests changes, or flags for a human decision.
+description: Act as a code reviewer for a pull request (in findings mode, reporting findings for a judge to decide), skipping one with nothing new since its last review, verifying it against the team's own contract — issue acceptance criteria covered by tests, test-first evidence, proto-as-source-of-truth, strict typing, scope matching the issue, no weakened tests. Reads the whole diff once and then only what the diff sends it to; a re-review starts from the review record the last round left on the PR and reads what changed since. Reviews on the PR page; approves, requests changes, or flags for a human decision.
 category: Engineering
 tags: [review, pull-request, code-review, tdd, golang, typescript, protobuf, quality]
 ---
@@ -15,8 +15,8 @@ GitHub PR itself, not in chat.
 **Input**: A PR to review (e.g., `/reviewer-pr 23`). If omitted, list open
 PRs awaiting review and ask which one. `/reviewer-pr 23 full` reviews the
 whole PR even when the gate says nothing is new. `/reviewer-pr 23
-findings` is *findings-only mode*, below. Never review a PR you (this
-session) authored — flag it for a human instead.
+findings` is *findings-only mode*, below; `findings` and `full` combine
+in either order. Never review a PR you (this session) authored — flag it for a human instead.
 
 **What this review checks — the team contract, in priority order**
 
@@ -125,7 +125,8 @@ nothing below applies and the steps run as written.
   path ran in the first report line.
 - **Security is not delegated.** Only the functional mode exists; there is
   no security review mode. A security-sensitive change is still escalated
-  to a human (step 5), whatever the functional status says.
+  to a human (step 5; in findings mode, the **Escalated to a human** line),
+  whatever the functional status says.
 - **Asking for the fix** — a `--request-changes` review can itself start a
   platform revision, and so can review follow-through; post
   `@containarium changes <text>` only when neither has, with the findings
@@ -179,7 +180,8 @@ jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 'def t: fromdateiso8601;
                 and $p.reviews.totalCount <= 100),
      quiet: ($since != null and ($acts | all(t < $since)))}}
 | .skip = (.holds | all)
-| .verdict = ([.record.body // "" | scan("\\*\\*Verdict:\\*\\*\\s*([^\\n]+)")][0][0])
+| .verdict = (if (.record.body // "" | test("(^|\\n)\\*\\*Mode:\\*\\* findings")) then null
+   else ([.record.body // "" | scan("(?:^|\\n)\\*\\*Verdict:\\*\\*[ \\t]*([^\\n]+)")][0][0]) end)
 | .round = ([.record.body // "" | scan("\\*\\*Reviewed:\\*\\*[^\\n]* round ([0-9]+)")][0][0])
 | .by = ([.record.body // "" | scan("· read [0-9TZ:-]{20} · (\\S+)")][0][0])'
 ```
@@ -343,7 +345,7 @@ description, notes, discussions — changed after the note's read time.
    ```markdown
    ## Review
 
-   **Verdict:** approve | request changes | escalate  (findings mode: see below)
+   **Verdict:** approve | request changes | escalate  (findings mode: replaced by `**Mode:** findings`)
    **Reviewed:** `<full head sha>` on `<base>` · round <N> · full
    (<why, after round 1>) | delta from `<old sha>` · read <the gate's
    `read_at`> · <who>-<model>
@@ -420,16 +422,25 @@ description, notes, discussions — changed after the note's read time.
 `/reviewer-judge` decides what goes back to the author. The reviewer
 optimises for finding things and the evidence for them, not for the
 decision. Everything above and steps 1–3 run unchanged: the gate, the
-checks, the tests, the re-review. What changes is the posting. The body
-has no `**Verdict:**` line; `**Mode:** findings` stands in its place.
-Each finding keeps its id and evidence and adds a proposed severity
-(`[blocking]`, `[should]`, `[nit]`). It is posted as a comment (`event`
-`COMMENT`), never an approval or a change request, and step 5's verdict
-bullets are skipped: the closing line reads "Reviewed PR #N: findings
-only; proposed blocking: <count>". `**Escalated to a human**` stays, as a
-finding for the judge. A review with nothing to report says so. The
-record, the gate and the delta work as before; the gate's `verdict` is
-null for such a record.
+checks, the tests, the re-review. What changes is the posting:
+
+- the body has no `**Verdict:**` line; `**Mode:** findings` takes its
+  place, and the gate reads such a record's `verdict` as null whatever
+  the body quotes
+- each finding keeps its id and evidence and adds a proposed severity
+  after the id (`**B1** [blocking]`, `**S1** [should]`, nits as before);
+  the Blocking / Should fix headings stay
+- it is posted as a comment (`event` `COMMENT` through the single-review
+  call in step 4), never an approval or a change request
+- step 5's approve, request changes and escalate bullets are skipped; the
+  closing line reads "Reviewed PR #N: findings only; proposed blocking:
+  <count>"
+- **an escalation still binds.** `**Escalated to a human:** yes` names
+  the question; it is a finding the judge must settle, and an escalated
+  PR is never approved while it stands (`/reviewer-judge` classes it
+  NEEDS_VERIFICATION, material, and escalates)
+- a review with nothing to report posts the same record, with "no
+  findings" under the headings; a judge still issues the verdict
 
 **Re-review — the PR already carries a review record**
 

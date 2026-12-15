@@ -64,6 +64,13 @@ case("round number comes from the Reviewed line, not other prose",
 case("findings-only record (no Verdict line): may skip; verdict is null",
      lambda p, r: r.update(body=r["body"].replace("**Verdict:** request changes", "**Mode:** findings")), True,
      lambda o: o["verdict"] is None and o["round"] == "2" and o["by"] == "reviewer-x-model")
+case("findings record that quotes a verdict line: verdict still null",
+     lambda p, r: r.update(body=r["body"].replace("**Verdict:** request changes", "**Mode:** findings") +
+                                "\n**Verdict:** approve | request changes | escalate\n"), True,
+     lambda o: o["verdict"] is None)
+case("a mid-line mention of the verdict label does not hide the real verdict line",
+     lambda p, r: r.update(body=r["body"].replace("## Review\n", "## Review (see the **Verdict:** x line)\n", 1)), True,
+     lambda o: o["verdict"] == "request changes")
 case("quiet, record on head, nothing unread: may skip", lambda p, r: None, True,
      lambda o: (o["verdict"], o["round"], o["by"], o["read_at"]) ==
                ("request changes", "2", "reviewer-x-model", "2026-12-15T08:00:00Z"))

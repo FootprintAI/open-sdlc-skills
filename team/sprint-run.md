@@ -20,7 +20,8 @@ the record.
   task list as written; you never add, drop, split or re-phase an issue.
 - **Code and fixes** — the engineer agents' (`/engineer-implement`). You
   never push to a PR branch except a steward sync.
-- **Verdicts** — the reviewer agents' (`/reviewer-pr`). You never approve,
+- **Verdicts** — the reviewer agents' (`/reviewer-pr`) and, where a judge
+  runs, the judge's (`/reviewer-judge`). You never approve,
   soften a finding, or decide a dispute between engineer and reviewer.
 - **Answers** — the human's. You ask; you never pick a default.
 - **Deploy, release, verification** — `/devops-deploy`, `/release-cut`,
@@ -51,7 +52,7 @@ writes nothing. Options: `--repo owner/name`, `--max N` implementations
 running at once (default 2), `--rounds N` fix rounds per PR (default 3),
 `--reviewers N` reviewers per new head (default 1), `--reviews N`
 reviewer rounds per PR — the first, plus any a judge asks for on new
-risk (default 2), `--reviewer-model <m>` and `--judge-model <m>`
+risk (default 2; with `--no-judge` only the first applies), `--reviewer-model <m>` and `--judge-model <m>`
 (default `fable` for both; the skills name no model), `--ci-wait <dur>`
 longest wait on one head's checks (default 30m), `--phase 1` to leave
 Phase 2 alone, `--no-merge` to stop each PR at *ready to land*,
@@ -159,9 +160,9 @@ never carried into another run or inferred from an earlier one.
    | Closed with no merged PR | none — **closed by hand**; named as such in the summary, never reported as landed |
    | `needs-decision`, or a ❓ row | **parked: question** (step 4 or 7) |
    | Open PR, approved on its head, CI green on that head | land (5a) |
-   | Open PR, CI red on its head, or a judgment of *request changes* on its head | fix round (5b) |
-   | Open PR, with a judge: a reviewer's findings on its head, not yet judged | judge (5c) |
-   | Open PR, no verdict and no findings on its head | review (5c) — after a push, a re-review from the last review record |
+   | Open PR, CI red on its head, or a judgment of *request changes* on its head — with `--no-judge`, a reviewer's verdict of *request changes* | fix round (5b) |
+   | Open PR, with a judge: a reviewer's record on its head (findings, including a record that reports nothing), not yet judged | judge (5c) |
+   | Open PR, no review record on its head (neither a verdict nor findings) | review (5c) — after a push, a re-review from the last review record |
    | Open PR, checks pending | wait (5e) |
    | Live claim by a `${who}` this run did not spawn | **in progress elsewhere** — left alone |
    | Kept branch from an earlier parked or stalled attempt | implement (5d), with the branch as context |
@@ -230,11 +231,12 @@ never carried into another run or inferred from an earlier one.
    **b. Send back what failed.** For a PR with red CI on its head (read
    the failure as `/merge-steward` step 5 does — rerun once if it is
    infrastructure, leave it if the base is red for the same job) or a
-   judgment of *request changes* on its head: dispatch
+   judgment of *request changes* on its head (with `--no-judge`, a
+   reviewer's verdict of *request changes*): dispatch
    `/engineer-implement fix <M>` under the issue's routed model, pointing
    at the hand-back or at the judgment's **Send back** list — only what
    the judge verified as BLOCKING goes back; the reviewer's other
-   findings do not. Each dispatch is one
+   findings do not (with `--no-judge`, the review's blocking items). Each dispatch is one
    **round**; count them from the signed `fixed …` comments on the PR,
    so the count survives a re-run. Two red hand-backs under one tier
    escalate the tier, per `/team-sprint-cycle` step 4 — escalation does
@@ -259,21 +261,27 @@ never carried into another run or inferred from an earlier one.
    only, no verdict, since a judge decides (with `--no-judge`, plain
    `/reviewer-pr <M>`, whose verdict stands). With `--reviewers N`, N of
    them in parallel, each with its own `${who}`, the second onward with
-   `full` added — the first one's record would otherwise make them skip — no engineer report, no
+   `full` added (`findings full`, in either order) — the first one's
+   record would otherwise make them skip — no engineer report, no
    summary from you, and no range: on a later round it finds the last
    review record on the PR and reads what changed since, by its own
-   *Re-review* rules. It does not wait for green; its verdict and CI
-   converge on the same head. It posts on the PR per its contract and
-   does not merge. Where the tracker refuses an approving review from
-   the account that opened the PR, it posts the same body as a comment
-   review, and its `**Verdict:**` and `**Reviewed:**` lines — the head,
-   signed `<who>-fable` — are the record. When the PR was authored under
+   *Re-review* rules. It does not wait for green; its findings (with
+   `--no-judge`, its verdict) and CI converge on the same head. It posts
+   on the PR per its contract and does not merge. In findings mode it
+   posts a comment and there is no approval to refuse; with `--no-judge`,
+   where the tracker refuses an approving review from the account that
+   opened the PR, it posts the same body as a comment review. Its
+   `**Reviewed:**` line — the head, signed `<who>-fable` — is the record
+   (with `--no-judge`, so is its `**Verdict:**`). When the PR was authored under
    `model:fable` too, the review says so — same model, weaker
    independence. [should] findings and nits never hold a merge; a
    [should] the engineer did not take becomes a follow-up issue, filed
    by the reviewer.
 
-   **A reviewer's findings are not yet an order.** Spawn a judge
+   **With a judge (the default), a reviewer's findings are not yet an
+   order.** With `--no-judge` this paragraph does not apply: the
+   reviewer's verdict stands, and 5b acts on its *request changes*.
+   Spawn a judge
    under `--judge-model`, in a fresh context and its own worktree, with
    exactly `/reviewer-judge <M>` and its own `${who}` — never the
    reviewer's. It verifies each finding, sends back only the verified
@@ -374,7 +382,8 @@ never carried into another run or inferred from an earlier one.
   one yourself — not the umbrella's, not a mid-run one, not by taking
   the written default because nobody objected
 - Never merge a PR that is not approved on its exact head by a reviewer
-  with a different `${who}` from its author, with CI green on that head,
+  (where a judge runs, by its judgment) with a different `${who}` from
+  its author, with CI green on that head,
   on a green base. Every `/merge-steward` guardrail binds the landing
   seat unchanged, except the one this skill exists to replace: the run
   may land a PR an engineer agent *it dispatched* opened — the author,
@@ -388,7 +397,7 @@ never carried into another run or inferred from an earlier one.
 - Never review or judge under a model other than the configured ones
   (default Fable) without the human having said so at the gate or with
   the option, and never hand the reviewer or judge anything but the PR
-  (and its mode word: `findings`, `full`)
+  (and its mode words: `findings`, `full`)
 - Never fix, amend or "just rebase away" a finding yourself, and never
   dispatch a fix past `--rounds` — park it
 - Never implement an issue that is not on the umbrella's list, and never

@@ -144,13 +144,15 @@ Steps 1–3 still say what to read.
    gh pr view <n> --json title,body,author,isDraft,closingIssuesReferences,\
    baseRefName,headRefName,headRefOid,changedFiles,additions,deletions,reviews
    gh issue view <linked-issue>
-   gh pr checkout <n> && git fetch origin <base>   # own worktree
+   gh pr checkout <n> --detach && git fetch origin <base>   # own worktree
    git rev-parse HEAD                      # must equal headRefOid
    git diff --stat origin/<base>...HEAD    # the map: every file, its size
    git diff origin/<base>...HEAD
    ```
 
    GitLab forms: `_shared/tracker.md` (`change.view`, `change.reviews`).
+   Detached, so a local branch of the same name, here or in another
+   worktree, neither blocks the checkout nor gets moved.
    Calls that do not depend on each other go in one turn, here and below.
 
    - **A review record on the PR** (*Re-review*, below) that passes its
@@ -237,8 +239,8 @@ Steps 1–3 still say what to read.
    ## Review
 
    **Verdict:** approve | request changes | escalate
-   **Reviewed:** `<full head sha>` on `<base>` · round <N> · full | delta
-   from `<old sha>` · <who>-<model>
+   **Reviewed:** `<full head sha>` on `<base>` · round <N> · full
+   (<why, after round 1>) | delta from `<old sha>` · <who>-<model>
    **Tests run locally:** <suite result — actual numbers>
    **Acceptance criteria:** N/M covered — 1 → `TestName`, 2 →
    verification (missing: <which>)
@@ -249,7 +251,8 @@ Steps 1–3 still say what to read.
    **Escalated to a human:** <the question they must answer — or "no">
    **Docs impact:** <user-facing surface changed, and the page/issue that
    covers it — or "none">
-   **Read beyond the diff:** `path` (why) · … — or "none"
+   **Read beyond the diff:** `path` (why) · … — or "none". A plain repo
+   path only: no line range, ref or command
    **Not reviewed:** <an unread part of the diff, a check that could not
    run — or "nothing">
 
@@ -308,7 +311,13 @@ You start with no memory of the last round; the record on the PR is the
 memory. The latest review with a `**Reviewed:**` line is the record when
 all of these hold — otherwise review in full, as round 1, and say why:
 
-- it is signed by a `${who}` other than the PR author's
+- it was posted by the reviewing account or one with write access
+  (`authorAssociation` `OWNER`, `MEMBER` or `COLLABORATOR`; GitLab: a
+  project member) — anyone can comment on a public PR
+- its `${who}` is not one the author signed with (the claim comment, the
+  PR body). Where the author signed none, accept it: a shared account
+  cannot prove who wrote what, which is why the record only narrows
+  reading
 - the SHA it names was this PR's head when it was posted — GitHub: that
   review's `commit.oid`; GitLab: a `head_commit_sha` in the MR's
   `versions`, created before the note
@@ -320,18 +329,25 @@ PR body, it is a claim.
 
 ```bash
 old=<recorded head>; new=$(git rev-parse HEAD); base=origin/<base>
-{ git diff --no-renames --name-only "$(git merge-base $base $old)" $old
-  git diff --no-renames --name-only "$(git merge-base $base $new)" $new
+was=$(git merge-base $base $old); now=$(git merge-base $base $new)
+# the author's delta: the reviewed work replayed onto today's base
+replay=$(git merge-tree --write-tree $now $old | head -n1)
+git diff $replay $new                                  # --stat first
+# what the base did underneath, to PR files and recorded paths
+{ git diff --no-renames --name-only $was $old
+  git diff --no-renames --name-only $now $new
   printf '%s\n' <paths under "Read beyond the diff"> ; } | sort -u |
-  grep . | tr '\n' '\0' | xargs -0 git diff $old $new --    # --stat first
+  grep . | tr '\n' '\0' | xargs -0 git diff $was $now --  # --stat first
 ```
 
-That is the delta: every file the PR touched then or touches now, plus
-every file the last round leaned on, tree to tree — so a new commit, an
-amend, a squash, a rebase and a merged-in base all come out the same,
-on either tracker. It over-reads rather than under-reads: after a sync
-it also shows what the base did to those files; read those hunks where
-they meet the PR's lines. Empty means nothing new to read. Then:
+The first diff is what the author changed since the last round; a new
+commit, an amend, a squash, a rebase and a merged-in base all come out
+the same, on either tracker. Where replaying conflicts, `replay` holds
+the markers, so the diff shows how the author resolved them. The second
+is what the base changed around it: read those hunks where they meet the
+PR's lines or something the last round leaned on. Both empty means
+nothing new to read. `merge-tree --write-tree` needs git 2.38; without
+it, review in full. Then:
 
 1. **PR body and issue again** — short, and either may have been
    edited. Criteria that changed are mapped again from scratch
@@ -339,7 +355,7 @@ they meet the PR's lines. Empty means nothing new to read. Then:
    head: resolved (say how), still open (same id), or disputed — your
    call, or a human's. The author's `fixed …` comment says where to
    look, not what is true
-3. **The whole delta, then outward from it.** For every signature,
+3. **Both diffs, then outward from them.** For every signature,
    type, schema, proto message, config key, helper or fixture it
    changes, grep for the users and re-read those this PR's behaviour or
    tests rest on, unchanged or not. That and an open finding are the
@@ -354,9 +370,12 @@ they meet the PR's lines. Empty means nothing new to read. Then:
 
 Post as round N+1: findings keep their ids, new ones take the next
 number, **Read beyond the diff** carries the earlier paths forward.
-Review in full instead when the delta is more than about half the PR's
-diff, or when you would be trusting the record on something you cannot
-see for yourself.
+Review in full instead when the author's delta (the first diff, in
+changed lines) is more than about half the PR's own diff, or when you
+would be trusting the record on something you cannot see for yourself.
+With a record that passed its checks, a full review is still round N+1:
+ids carry over, **Resolved since** is filled, and the **Reviewed** line
+says why it was full.
 
 **Guardrails**
 

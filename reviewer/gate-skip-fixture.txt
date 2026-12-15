@@ -1,0 +1,1 @@
+Throwaway fixture for testing /reviewer-pr's skip gate. Not part of any skill; the PR carrying it is closed unmerged.

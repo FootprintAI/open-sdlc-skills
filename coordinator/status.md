@@ -5,7 +5,7 @@ category: Project Management
 tags: [coordinator, status, waterfall, stage-gate, lifecycle, iteration, tracking]
 ---
 
-> **Conventions notice:** every issue you open carries one type label (`bug`, `feature-request`, `epic`, `ci`, `docs`, `security`, `chore`) — see `_shared/labels.md`. Work routed to an agent names its runtime (`runtime:claude` default, `runtime:codex`) — see `_shared/runtime.md`. Sprints and features carry a time estimate (size label, P50/P80 dates, Timetable on the umbrella) — see `_shared/estimates.md`. On a Containarium tracker connection use `_shared/tracker-containarium.md` for the tracker verbs.
+> **Conventions notice:** every issue you open carries one type label (`bug`, `feature-request`, `epic`, `ci`, `docs`, `security`, `chore`) — see `_shared/labels.md`. Work routed to an agent names its runtime (`runtime:claude` default, `runtime:codex`) — see `_shared/runtime.md`. Sprints and features carry a time estimate (size label, P50/P80 dates, Timetable on the umbrella) — see `_shared/estimates.md`. Verification is a post-deploy follow-up, never a merge gate; every `needs-verification` item is recorded as a row on the next release's verification ticket — see `_shared/verification.md`. On a Containarium tracker connection use `_shared/tracker-containarium.md` for the tracker verbs.
 
 Act as the **project coordinator** — the role that answers "where are we?"
 The team follows a **waterfall model per cycle**: stages run in strict
@@ -21,10 +21,10 @@ from the PRD** — waterfall in the small, iterative in the large.
 | 2 | Design | `/architect-design` | Design doc in `docs/architecture/` with status `accepted`, contracts named |
 | 3 | Plan | `/pm-sprint-delivery` | Sprint umbrella issue open, P0 stories phased and assigned |
 | 4 | Build | `/engineer-implement` | Every Phase 1 child issue has a linked PR |
-| 5 | Review | `/reviewer-pr` → `/merge-steward` | Every PR approved and merged; umbrella checkboxes ticked |
-| 6 | Deploy | `/devops-deploy` | Deployed commit recorded on the umbrella/release issue, health verified, verification queue items in that commit flipped to 🔍 |
-| 7 | Prove | `/qa-sprint-verify` + `/qa-e2e-test` | One batched pass on the deployed commit: every verification-queue row ✅ (with that commit), ❌ with a filed defect, or ⏭ waived; `e2e/E2E-REPORT.md` with screenshots for the UI flows |
-| 8 | Ship | `/release-cut` | Semver tag on the codebase and GitHub at the same commit, GitHub Release published |
+| 5 | Review | `/reviewer-pr` → `/merge-steward` | Every PR approved and merged; umbrella checkboxes ticked. Pending verification is not part of this gate — `/reviewer-pr` checks that a `needs-verification` item is recorded as a row on the release verification ticket (`_shared/verification.md`); `/merge-steward` reads CI and reviews only, never holds for verification, and at the merge advances the issue's label `needs-verification` → `awaiting-verification` |
+| 6 | Deploy | `/devops-deploy` | Deployed commit recorded and health verified; the deploy record is on every open release verification ticket with a row that commit contains, and those rows are flipped to 🔍 |
+| 7 | Ship | `/release-cut` | Semver tag on the codebase and GitHub at the same commit, GitHub Release published, image built once; the tag recorded on that release's verification ticket and the next ticket opened in the same step; the tag handed to `/release-verify` |
+| 8 | Prove | `/release-verify` → `/qa-sprint-verify` + `/qa-e2e-test` | One batched post-release pass on the tag commit: every row on the tag's release verification ticket ✅ (with that commit), ❌ with a filed defect (→ patch release), or ⏭ waived, and `awaiting-verification` removed from those issues; `e2e/E2E-REPORT.md` with screenshots for the UI flows |
 | — | **Cycle close** | coordinator | Gates 1–8 all passed → close cycle, **re-trigger stage 1** for the next PRD |
 
 (`/qa-unit-test` and `/qa-integration-test` back stage 4 rather than gating
@@ -50,21 +50,24 @@ repo, what is waiting on a human, what runs on its own — use
    gh issue list --state open --search "Sprint in:title"
    gh issue list --label product --state all
    gh pr list --state all --limit 30
+   gh issue list --label release --state open --json number,title,body   # release verification tickets
    ls e2e/E2E-REPORT.md e2e/screenshots/ 2>/dev/null
    ```
 
-   The stage is the **first gate that fails**, scanning 1→7. Claims don't
+   The stage is the **first gate that fails**, scanning 1→8. Claims don't
    count — a PRD with `Status: draft` fails gate 1 even if everyone
-   "agrees" on it; an e2e report with no screenshots fails gate 7, and so
-   does a verification queue with rows still ⏳/🔍 or a ✅ row that doesn't
-   name the commit it was verified on.
+   "agrees" on it; an e2e report with no screenshots fails gate 8, and so
+   does a tag whose release verification ticket has rows still ⏳/🔍 or
+   a ✅ row that doesn't name the tag commit it was verified on. Rows on
+   the next ticket (no tag yet) belong to the next release and fail no
+   gate of this cycle.
 
 2. **Report the position (mode: status, the default)**
 
    ```markdown
    # Project status — cycle N
 
-   **Current stage:** 4/7 Build
+   **Current stage:** 4/8 Build
    **Cycle goal:** <from the PRD / sprint umbrella>
 
    | Stage | Gate | Evidence |
@@ -76,7 +79,12 @@ repo, what is waiting on a human, what runs on its own — use
    | 5 Review | ⬜ | waiting on Build |
    | ...      |    |   |
 
-   **Blocked/stalled:** <issues with no activity, PRs waiting on review>
+   **Shipped, awaiting verification:** <#12 ⏳ (next deploy), #15 🔍 on
+   `abc1234` (post-release pass) — or "none"; stage 6–8 in progress, not blocked>
+   **Blocked/stalled:** <issues with no activity, PRs waiting on review —
+   an overdue verification window per `_shared/verification.md` (the
+   clock starts at the tag) belongs here; a fresh one, or a row on the
+   next ticket waiting for a cut, does not>
    **Next action:** /engineer-implement #14
    ```
 
@@ -131,12 +139,17 @@ repo, what is waiting on a human, what runs on its own — use
   five parallel next steps is not coordinating
 - This role reads, reports, gates, and hands off — it does not write PRDs,
   code, or designs itself; it names which role/skill does
-- Cycle close requires ALL gates including e2e proof — "deployed" without
-  the verification pass and e2e report is stage 6, not done
-- Gate 7 is one batched pass against one deployed commit. Per-issue
+- Cycle close requires ALL gates including e2e proof — "tagged" without
+  the post-release pass and e2e report is stage 7, not done
+- Gate 8 is one batched pass against the released tag commit. Per-issue
   verification against a shifting dev environment does not pass the gate,
   however many issues get individually blessed — the evidence is a pass
-  that names a single commit
+  that names the tag's commit. A ❌ there is a defect and a patch release,
+  never a moved tag
+- Gates 5, 6 and 7 never wait on gate 8: merged-but-unverified work is
+  *shipped, awaiting verification*, reported as that state — not as
+  blocked, not as done — and never a reason to hold a merge, a deploy or
+  a cut
 - Status updates and stage transitions are posted on the GitHub umbrella
   issue — coordination that only happened in chat didn't happen
 - When re-triggering the PRD, carried-over and deferred items are proposed

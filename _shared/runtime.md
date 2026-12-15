@@ -1,6 +1,7 @@
 # Notice: every routed issue names its runtime
 
-**Applies to `/team-sprint-cycle` and `/engineer-implement`** — and anything
+**Applies to `/team-sprint-cycle`, `/team-sprint-run` and
+`/engineer-implement`** — and anything
 else that launches an agent to do an issue's work. The *runtime* is the agent
 CLI that does the work; the *model* is the tier inside it. They are routed
 independently.
@@ -83,6 +84,22 @@ _shared/runtime.md, _shared/estimates.md)."
 Instead of a local worktree, run the issue in its own box. The agent keeps
 running if the session drops, the box is disposable, and no credential has
 to be placed in it.
+
+> **Scope: this launcher is the fallback for implementing an issue, and
+> not a path for work on an open PR.** On a connection-bound run an issue
+> is started with `@containarium start` (see "Starting an issue" in
+> `_shared/tracker-containarium.md`); use the steps below only when that
+> command is *unavailable*, never when it was *refused*.
+>
+> **For an open PR:** On a connection-bound run, reviewing a PR and
+> updating one (a revision after review, a fix for red CI, a branch sync)
+> are asked of the platform with `@containarium review` and
+> `@containarium changes <text>` — see "PR commands" in
+> `_shared/tracker-containarium.md`. Those commands are the preferred
+> path; a box agent we launch ourselves (the steps below) or a local
+> worktree is the fallback, used only when the command is *unavailable*,
+> never when it was *refused*. The "never fall back silently" rule above
+> covers this too: the first report line says which path ran.
 
 1. **Box** — `create_container` named `issue-<N>-<repo>` (sizing as
    `/devops-containarium-env` capability 8). Verify the runtime's CLI is on

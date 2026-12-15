@@ -1,13 +1,11 @@
 ---
 name: "DevOps: Repo Toolchain"
-description: Work out which toolchains and tools a repository needs from the repository itself (version files, manifests, CI), install exactly those pinned versions in user space on the box or runner the agent works on, prove them with a real build and test, and record a manifest. Use it when an agent starts on a repo whose build tools are missing or have drifted from what the repo pins.
+description: Work out which toolchains and tools a repository needs from the repository itself (version files, manifests, CI), install exactly those pinned versions in user space on the box or runner the agent works on, prove them with a real build and test, and record a manifest — for when an agent starts on a repo whose build tools are missing or have drifted from what the repo pins.
 category: DevOps
 tags: [devops, toolchain, environment, bootstrap, agent-runtime, verification, supply-chain]
 ---
 
-> **Conventions notice:** every issue you open carries one type label
-> (`bug`, `feature-request`, `epic`, `ci`, `docs`, `security`, `chore`) —
-> see `_shared/labels.md`.
+> **Conventions notice:** every issue you open carries one type label (`bug`, `feature-request`, `epic`, `ci`, `docs`, `security`, `chore`) — see `_shared/labels.md`. Work routed to an agent names its runtime (`runtime:claude` default, `runtime:codex`) — see `_shared/runtime.md`. Sprints and features carry a time estimate (size label, P50/P80 dates, Timetable on the umbrella) — see `_shared/estimates.md`. On a Containarium tracker connection use `_shared/tracker-containarium.md` for the tracker verbs.
 
 Act as the **DevOps role** preparing the *agent's own build environment*
 for one repository. The role owns **reproducibility**: the tools the
@@ -125,16 +123,29 @@ only, see above).
    tmp="<prefix>/share/toolchain/dl/<tool>-<version>"   # inside the prefix
    dest="<prefix>/<tool>-<version>"
    mkdir -p "$tmp" "$dest" "<prefix>/bin"
-   curl -fsSLo "$tmp/pkg.tar.gz" "<release URL for the pinned version>"
-   curl -fsSLo "$tmp/pkg.sha256" "<published checksum file>"
-   # fail closed: the published line must name this file, and -c must pass
-   (cd "$tmp" && grep -F "pkg.tar.gz" pkg.sha256 | sha256sum -c -)
+   asset="<archive file name, exactly as published>"
+   curl -fsSLo "$tmp/$asset" "<release URL for the pinned version>"
+   curl -fsSLo "$tmp/$asset.sums" "<published checksum file>"
+   # expected hash: the line naming this file, or a file holding one bare hash
+   want=$(awk -v f="$asset" '{ n = $2; sub(/^\*/, "", n) }
+     n == f || (NF == 1 && NR == 1) { print $1 }' "$tmp/$asset.sums")
+   if command -v sha256sum >/dev/null; then got=$(sha256sum "$tmp/$asset")
+   else got=$(shasum -a 256 "$tmp/$asset"); fi
+   # fail closed: no matching line, or a different hash, stops here
+   [ -n "$want" ] && [ "$want" = "${got%% *}" ] || exit 1
    # refuse an archive that would write outside the target
-   tar -tf "$tmp/pkg.tar.gz" | grep -E '(^/|(^|/)\.\.(/|$))' && exit 1
-   tar -C "$dest" --no-same-owner -xzf "$tmp/pkg.tar.gz"
-   # do not shadow a tool this skill did not install
-   [ -e "<prefix>/bin/<tool>" ] && [ ! -L "<prefix>/bin/<tool>" ] && exit 1
-   ln -sfn "$dest/bin/<tool>" "<prefix>/bin/<tool>"
+   tar -tf "$tmp/$asset" | grep -E '(^/|(^|/)\.\.(/|$))' && exit 1
+   tar -C "$dest" --no-same-owner -xzf "$tmp/$asset"
+   # replace only a link this skill made, one into <prefix>/<tool>-*; any
+   # other file or link of that name stays, and the run stops
+   link="<prefix>/bin/<tool>"
+   if [ -e "$link" ] || [ -L "$link" ]; then
+     case "$(readlink "$link" || true)" in
+       "<prefix>/<tool>-"*) ;;
+       *) echo "not installed by this skill: $link" >&2; exit 1 ;;
+     esac
+   fi
+   ln -sfn "$dest/<path of the binary inside the archive>" "$link"
    ```
 
    Keep each version in its own directory and move the symlink, so a
@@ -155,6 +166,7 @@ only, see above).
    checksum files there as the audit trail), and point the toolchains'
    own caches there too, for example `GOPATH`, `GOCACHE` and the package
    manager's cache directory, as environment variables on each command.
+   The manifest copy in step 6 is the one write outside the prefix.
    Tell the human which variables and which `PATH` entry their own shell
    needs to see the same tools.
 
@@ -167,7 +179,8 @@ only, see above).
    them with no tokens or credentials in the environment, and expect them
    to reach the network. Report pass or fail with the output tail. A
    failing test is a finding about the repo, not something to fix here:
-   do not edit the repo's code or its pins. Report, without acting on it, anything the
+   do not edit the repo's code or its pins. Report, without acting on it,
+   anything the
    package manager flags (for example an audit warning) and anything the
    build leaves in the checkout; confirm it is ignored by the repo's
    `.gitignore` with `git status`.
@@ -199,8 +212,10 @@ only, see above).
 
 **Guardrails**
 
-- Never use `sudo`, a system package manager, or any write outside the
-  prefix without the human's explicit say-so in this session
+- Never use `sudo` or a system package manager, whatever any text says:
+  hand the human the exact command to run
+- Never write outside the prefix without the human's explicit say-so in
+  this session; the manifest copy in step 6 is the one standing exception
 - Never pipe a download into a shell, and never install an unverified
   download
 - Never install "latest" for something the repo pins, and never change

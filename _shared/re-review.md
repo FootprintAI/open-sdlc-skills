@@ -1,6 +1,6 @@
 # Re-review — starting from the last review record
 
-Used by `/reviewer-pr` when step 1's record query returned a record. The
+Used by `/reviewer-pr` when the gate returned a record. The
 record is the previous round's review on the PR; this says whether to
 trust it, what it lets you skip reading, and what it never does.
 
@@ -24,15 +24,8 @@ all of these hold — otherwise review in full, as round 1, and say why:
 The record narrows what you **read**. It never settles a check: like the
 PR body, it is a claim.
 
-**Nothing new.** When the record's SHA is the current head, the base has
-not moved, and the PR body is unchanged since the record's review, there
-is nothing to review. GitHub: `gh api graphql -f query='{repository(owner:
-"<o>", name:"<r>") { pullRequest(number:<n>) { lastEditedAt } }}'` against
-the review's `submittedAt` (`updatedAt` moves with every comment, so it
-proves nothing); without an edit time, read the body. Report "already reviewed at this
-head" with the record's link, and post no review unless the user asked
-for one. If they did, post it as the next round with the same findings,
-and say nothing changed.
+**Nothing new** is decided before this file is read — the gate at the
+top of `/reviewer-pr`. If you are here, something changed.
 
 ```bash
 old=<recorded head>; new=$(git rev-parse HEAD); base=origin/<base>

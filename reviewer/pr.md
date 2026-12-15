@@ -1,6 +1,6 @@
 ---
 name: "Reviewer: PR"
-description: Act as a code reviewer for a pull request, verifying it against the team's own contract — issue acceptance criteria covered by tests, test-first evidence, proto-as-source-of-truth, strict typing, scope matching the issue, no weakened tests. Reads the whole diff once and then only what the diff sends it to; a re-review starts from the review record the last round left on the PR and reads what changed since. Reviews on the PR page; approves, requests changes, or flags for a human decision.
+description: Act as a code reviewer for a pull request, skipping one with nothing new since its last review, verifying it against the team's own contract — issue acceptance criteria covered by tests, test-first evidence, proto-as-source-of-truth, strict typing, scope matching the issue, no weakened tests. Reads the whole diff once and then only what the diff sends it to; a re-review starts from the review record the last round left on the PR and reads what changed since. Reviews on the PR page; approves, requests changes, or flags for a human decision.
 category: Engineering
 tags: [review, pull-request, code-review, tdd, golang, typescript, protobuf, quality]
 ---
@@ -136,6 +136,54 @@ governs: read-only, no file written, findings returned to the platform —
 no `gh pr review`, no verdict, and no command posted from inside it.
 Steps 1–3 still say what to read.
 
+**Before anything else — is there anything new to review?**
+
+A review of a head nobody has changed since the last one costs a whole
+run and says nothing new. So the first call, before a checkout, a diff
+or any other file, asks the tracker (GitHub; `<o>`, `<r>`, `<n>` are the
+owner, repo and PR number):
+
+```bash
+gh api graphql -F o=<o> -F r=<r> -F n=<n> -f query='query($o:String!,
+$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
+headRefOid lastEditedAt closingIssuesReferences(first:5){nodes{
+lastEditedAt}} reviews(last:30){nodes{body url submittedAt
+authorAssociation commit{oid}}} comments(last:30){nodes{body createdAt}}
+}}}' | jq '.data.repository.pullRequest as $p
+| ([$p.reviews.nodes[] | select(.body | contains("**Reviewed:**"))] | last) as $r
+| ($r.submittedAt // "") as $t
+| ($r.body // "" | (split("### Resolved since")[0] // "")
+   | [scan("\\*\\*([BS][0-9]+)\\*\\*")] | flatten | unique) as $open
+| {record: $r,
+   head: $p.headRefOid,
+   checks: {
+     record_trusted: ($r != null
+        and (($r.authorAssociation // "") | IN("OWNER","MEMBER","COLLABORATOR"))
+        and ($r.commit.oid // "") == $p.headRefOid
+        and (($r.body // "") | contains($p.headRefOid))),
+     pr_unedited: (($p.lastEditedAt // "") <= $t),
+     issues_unedited: ([$p.closingIssuesReferences.nodes[].lastEditedAt // ""] | all(. <= $t)),
+     no_reply_to_findings: ([$p.comments.nodes[]
+        | select(.createdAt > $t and ((.body // "") as $b | $open | any(. as $i | $b | test("\\b" + $i + "\\b"))))]
+        | length == 0)}}
+| .skip = (.checks | all)'
+```
+
+`skip` is true only when **all four checks hold**: the latest review
+record is trusted (posted by the reviewing account or a writer, stamped
+by the tracker on the current head, and naming it), the PR title and
+body are unedited since it, the linked issues are unedited since it, and
+no comment since it names one of its open findings (`fixed B1`, a
+dispute). Then post nothing and report one line: "PR #N already reviewed
+at `<sha>` (round R, <verdict>, <review url>) — nothing new; `/reviewer-pr
+N full` to review anyway." Base movement alone is not new: it changes
+whether the PR can land, not what it says. Any failing check, or no
+record, means review — and `record` in the output is the one step 1
+reads, so it is not fetched again. `/reviewer-pr <n> full` skips the
+gate. GitLab (unverified): the latest `versions` entry's
+`head_commit_sha` equals the SHA the latest `Verdict:` note names, the
+description is unchanged, and no later note names an open finding.
+
 **Steps**
 
 1. **Read the PR, the issue and the diff (whole, or what changed since
@@ -144,10 +192,6 @@ Steps 1–3 still say what to read.
    ```bash
    gh pr view <n> --json title,body,author,isDraft,closingIssuesReferences,\
    baseRefName,headRefName,headRefOid,changedFiles,additions,deletions
-   # the latest review record only, not every past review; nulls = none
-   gh pr view <n> --json reviews --jq '[.reviews[]
-     | select(.body | contains("**Reviewed:**"))] | last
-     | {body, authorAssociation, by: .author.login, sha: .commit.oid}'
    gh issue view <linked-issue>
    gh pr checkout <n> --detach && git fetch origin <base>   # own worktree
    git rev-parse HEAD                      # must equal headRefOid
@@ -159,8 +203,8 @@ Steps 1–3 still say what to read.
    worktree, neither blocks the checkout nor gets moved.
    Calls that do not depend on each other go in one turn, here and below.
 
-   - **A review record on the PR** (*Re-review*, below) that passes its
-     checks makes this a re-review: read `_shared/re-review.md`, then the
+   - **A review record** (the gate's `record`; *Re-review*, below) that
+     passes its checks makes this a re-review: read `_shared/re-review.md`, then the
      delta, not the whole PR
    - **No record, or one that fails** — now read the whole diff:
      `git diff origin/<base>...HEAD`
@@ -315,7 +359,7 @@ Steps 1–3 still say what to read.
 
 **Re-review — the PR already carries a review record**
 
-When step 1's record query returned one, read `_shared/re-review.md`
+When the gate's `record` is not null, read `_shared/re-review.md`
 before reading any diff: it says whether the record can be trusted, how
 to read only what changed since, and when to review in full anyway. With
 no record, skip it. Never review from a record on memory of what such a

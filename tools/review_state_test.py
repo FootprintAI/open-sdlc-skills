@@ -115,6 +115,29 @@ class NoJudge(unittest.TestCase):
         self.assertEqual(act(pr(findings(T(2))), no_judge=True), "review")
 
 
+class Installed(unittest.TestCase):
+    def test_runs_from_the_installed_layout(self):
+        # ~/.claude/skills/_shared/tools/review_state.py with the reviewer at
+        # ~/.claude/skills/reviewer-pr/SKILL.md (not a repo checkout)
+        import json
+        import shutil
+        import subprocess
+        import tempfile
+        here = os.path.dirname(os.path.abspath(__file__))
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(os.path.join(t, "_shared", "tools"))
+            os.makedirs(os.path.join(t, "reviewer-pr"))
+            shutil.copy(os.path.join(here, "review_state.py"), os.path.join(t, "_shared", "tools"))
+            shutil.copy(os.path.join(here, "..", "reviewer", "pr.md"), os.path.join(t, "reviewer-pr", "SKILL.md"))
+            data = os.path.join(t, "d.json")
+            with open(data, "w") as fh:
+                json.dump(pr(), fh)
+            r = subprocess.run([sys.executable, "-I", os.path.join(t, "_shared", "tools", "review_state.py"),
+                                "--data", data], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(json.loads(r.stdout)["next_action"], "review")
+
+
 class Gate(unittest.TestCase):
     def test_the_skill_query_and_filter_can_be_read(self):
         query, jq = rs.gate_parts()

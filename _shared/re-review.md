@@ -29,10 +29,10 @@ not moved, and the PR body is unchanged since the record's review, there
 is nothing to review. GitHub: `gh api graphql -f query='{repository(owner:
 "<o>", name:"<r>") { pullRequest(number:<n>) { lastEditedAt } }}'` against
 the review's `submittedAt` (`updatedAt` moves with every comment, so it
-proves nothing); without an edit time, read the body. Report "already reviewed at this head" with the
-record's link, and post no review unless the user asked for one. If they
-did, post it as the next round with the same findings, and say nothing
-changed.
+proves nothing); without an edit time, read the body. Report "already reviewed at this
+head" with the record's link, and post no review unless the user asked
+for one. If they did, post it as the next round with the same findings,
+and say nothing changed.
 
 ```bash
 old=<recorded head>; new=$(git rev-parse HEAD); base=origin/<base>

@@ -54,10 +54,17 @@ should keep it:
 
 ## Testing a change
 
-Skills can't be unit-tested, so test them the only way that counts: install
-the changed skill and run it against a real repository, then say so in the
-PR — which repo, which command, what it produced, and where it still fell
-short. A PR that says "ran `/architect-design` on a Rust project, the
+Skills are prompts, so a change is tested one of two ways. Text that a
+script in this repo can check is tested by running the script and its test,
+and saying so in the PR; that is enough, and no real run is required. The
+scripts: the reviewer's skip gate (`reviewer/gate_test.py`), the rule
+inventory (`tools/rules_inventory.py`) and the review-state tool
+(`tools/review_state.py`, with its tests in `tools/`). Anything they do not
+cover — a new skill, a new flow, a change to how agents hand work to each
+other — is tested the only other way that counts: install the changed
+skill and run it against a real repository, then say so in the PR — which
+repo, which command, what it produced, and where it still fell short. A PR
+that says "ran `/architect-design` on a Rust project, the
 sanctioned-languages section handled it like this" is worth ten that only
 argue about wording.
 

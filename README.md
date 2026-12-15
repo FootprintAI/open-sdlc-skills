@@ -150,6 +150,9 @@ done
 # Shared reference files the skills read at runtime (not skills themselves)
 mkdir -p ~/.claude/skills/_shared
 cp _shared/*.md ~/.claude/skills/_shared/
+# Scripts the skills call (not skills; read by no agent)
+mkdir -p ~/.claude/skills/_shared/tools
+cp tools/review_state.py ~/.claude/skills/_shared/tools/
 ```
 
 New Claude Code sessions pick the skills up automatically. To install only

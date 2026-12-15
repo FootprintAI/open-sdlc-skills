@@ -161,7 +161,7 @@ never carried into another run or inferred from an earlier one.
    | Closed by a merged PR | none — **landed** |
    | Closed with no merged PR | none — **closed by hand**; named as such in the summary, never reported as landed |
    | `needs-decision`, or a ❓ row | **parked: question** (step 4 or 7) |
-   | Open PR, approved on its head, CI green on that head | land (5a) |
+   | Open PR, a verdict of record of *approve* on its head (a judgment, else the reviewer's), CI green on that head | land (5a) |
    | Open PR, CI red on its head, or a judgment of *request changes* on its head — with `--no-judge`, a reviewer's verdict of *request changes* | fix round (5b) |
    | Open PR, with a judge: a reviewer's record on its head (findings, including a record that reports nothing), not yet judged | judge (5c) |
    | Open PR, no review record on its head (neither a verdict nor findings) | review (5c) — after a push, a re-review from the last review record |
@@ -217,7 +217,7 @@ never carried into another run or inferred from an earlier one.
    this run except its fix — implementing and reviewing continue.
 
    - *Human lands* path, `--no-merge`, or a held PR: comment once on the
-     PR — `Ready to land at <sha>: approved by <who>-fable (the judgment; with
+     PR — `Ready to land at <sha>: approved by <who>-<model> (the judgment; with
      `--no-judge`, the review), CI green` —
      and move on. Dependents stack on its branch
    - **The merge is refused by the runtime** — a permission prompt
@@ -258,7 +258,14 @@ never carried into another run or inferred from an earlier one.
    - every BLOCKING item in the judgment is under **For a person** — park
      the issue with the judgment linked, and dispatch no fix
 
-   **c. Review what has a new head.** Spawn a reviewer under
+   **c. Review what has a new head.** First ask, with no model:
+   `python3 ~/.claude/skills/_shared/tools/review_state.py <owner/repo>
+   <M> --reviewers <N>` (add `--no-judge` as the run has it) prints the
+   PR's `next_action`. Spawn only for `review` (a reviewer) and `judge` or
+   `re-judge` (a judge, below); `wait`, `fix`, `land` and `human` spawn
+   nothing. A later reviewer record invalidates a judgment, it does not
+   supersede it. Without the script, apply the same rules by hand
+   (`merge/steward.md` step 3). For `review`, spawn a reviewer under
    `--reviewer-model`, in a fresh context and its own worktree, with
    exactly `/reviewer-pr <M> findings` and its own `${who}` — findings
    only, no verdict, since a judge decides (with `--no-judge`, plain
@@ -274,10 +281,10 @@ never carried into another run or inferred from an earlier one.
    posts a comment and there is no approval to refuse; with `--no-judge`,
    where the tracker refuses an approving review from the account that
    opened the PR, it posts the same body as a comment review. Its
-   `**Reviewed:**` line — the head, signed `<who>-fable` — is the record
-   (with `--no-judge`, so is its `**Verdict:**`). When the PR was authored under
-   `model:fable` too, the review says so — same model, weaker
-   independence. [should] findings and nits never hold a merge; a
+   `**Reviewed:**` line — the head, signed `<who>-<model>` — is the record
+   (with `--no-judge`, so is its `**Verdict:**`). When the reviewer runs under the same
+   model as the PR's author (its `model:*` label), the review says so —
+   same model, weaker independence. [should] findings and nits never hold a merge; a
    [should] the engineer did not take becomes a follow-up issue, filed
    by the reviewer.
 

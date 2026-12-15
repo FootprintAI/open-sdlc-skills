@@ -120,6 +120,14 @@ context, not the reviewer's.
      the verdict alone does not take the fix for an approval
    - None of BLOCKING, but a material NEEDS_VERIFICATION → `escalate`,
      with the question a human must answer
+   - A reviewer's own approval rules do not lapse because the judge
+     approves in its place: a head whose latest reviewer record names an
+     unread part of the diff under **Not reviewed**, or reports under
+     **Tests run locally** a suite that exists and did not run, is not
+     approved. The verdict is `request changes`, with that item under
+     **For a person**: "a reviewer completes it: `/reviewer-pr <n>
+     findings full`". A check that could not run, or a status note such
+     as "draft", is not unread diff (`_shared/re-review.md`)
    - Otherwise → `approve` the current revision. NON_BLOCKING items are
      listed as not holding it; a nit is one row, "dropped". A [should]
      becomes a follow-up issue: under `/team-sprint-run` the reviewer
@@ -214,7 +222,8 @@ context, not the reviewer's.
   defect met while verifying a finding is classified like any other, and
   one alone does not reopen the PR
 - Never approve while a material security or correctness concern is
-  unresolved, over red required CI (no CI at all is not red, and is
+  unresolved, while a reviewer's record names an unread part of the diff
+  or a suite that did not run, over red required CI (no CI at all is not red, and is
   stated as "none"), or past a human approval the policy requires; never
   write a verdict that implies otherwise
 - Never merge, dismiss another reviewer's review, edit a reviewer's

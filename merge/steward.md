@@ -21,10 +21,10 @@ first report line. "PR" below means a merge request on GitLab, written
 
 **What you do not own**
 
-- **Review verdicts** belong to `/reviewer-pr` and, where one judged the
-  head, `/reviewer-judge` (whose verdict supersedes the reviewer's,
-  step 3). You never approve, and you never treat your own conflict
-  resolution as reviewed.
+- **Review verdicts** belong to the reviewer roles: `/reviewer-pr`, and
+  `/reviewer-judge` where one judged the head. The latest `**Verdict:**`
+  on the head is the one of record (step 3). You never approve, and you
+  never treat your own conflict resolution as reviewed.
 - **Code** belongs to the engineer (`/engineer-implement`). Resolving a
   conflict is the only content you ever write onto someone's branch. A
   red test, a lint failure, a typecheck error or a review comment is
@@ -520,9 +520,8 @@ Plan mode posts no command, as it posts no comment.
   author, or whose approval predates commits nobody reviewed. Where the
   repo's required approval gate defines "approved", its pass on the
   exact head is that approval, and nothing you do can stand in for it.
-  A semantic conflict resolution is unreviewed code until a review
-  verdict on the new head says otherwise: `/reviewer-pr`'s, or a
-  `/reviewer-judge` judgment that supersedes it (step 3)
+  A semantic conflict resolution is unreviewed code until `/reviewer-pr`
+  says otherwise
 - Never merge on red, pending, missing, `manual`, `skipped` or
   `canceled` CI for the exact head being merged, and never merge onto a
   red base except the PR that fixes it. The only exception is a repo with

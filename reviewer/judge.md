@@ -129,10 +129,8 @@ context, not the reviewer's.
      the line or the run that shows it, or still open (same id)
    - scan the delta for **material new risk**: a security-sensitive hunk,
      a new dependency or workflow, a change to a public contract beyond
-     the fix, a test weakened. Only if it finds one, the verdict is
-     `request changes` and its **Then** line asks for a `/reviewer-pr`
-     round limited to that risk (nothing is dispatched as a fix for it;
-     a BLOCKING item still open stays under **Send back**); otherwise
+     the fix, a test weakened. Only if it finds one, say `needs review`
+     and ask for a `/reviewer-pr` round limited to that risk; otherwise
      judge as in step 5
 
 7. **Post the judgment** on the PR, the way `/reviewer-pr` step 4 posts a
@@ -144,8 +142,7 @@ context, not the reviewer's.
    ## Judgment
 
    **Verdict:** approve | request changes | escalate
-   **Then:** <escalation that follows the fixes, a `/reviewer-pr` round
-   limited to <the new risk> (step 6), or "none">
+   **Then:** <escalation that follows the fixes, or "none">
    **Judged:** `<full head sha>` · judgment <N> · <who>-<model>
    **CI on the head:** <required checks and their state, or "none"
    when the head reports no check and no rule requires one>

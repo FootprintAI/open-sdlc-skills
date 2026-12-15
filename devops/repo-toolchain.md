@@ -120,9 +120,12 @@ only, see above).
    ```bash
    # example shape — substitute the project's own release location
    set -euo pipefail
-   tmp="<prefix>/share/toolchain/dl/<tool>-<version>"   # inside the prefix
-   dest="<prefix>/<tool>-<version>"
-   mkdir -p "$tmp" "$dest" "<prefix>/bin"
+   # absolute path. A quoted "~" is not expanded: it makes a directory "~"
+   prefix="<the prefix, e.g. $HOME/.local>"
+   case "$prefix" in /*) ;; *) echo "prefix not absolute: $prefix" >&2; exit 1 ;; esac
+   tmp="$prefix/share/toolchain/dl/<tool>-<version>"   # inside the prefix
+   dest="$prefix/<tool>-<version>"
+   mkdir -p "$tmp" "$dest" "$prefix/bin"
    asset="<archive file name, exactly as published>"
    curl -fsSLo "$tmp/$asset" "<release URL for the pinned version>"
    curl -fsSLo "$tmp/$asset.sums" "<published checksum file>"
@@ -132,16 +135,17 @@ only, see above).
    if command -v sha256sum >/dev/null; then got=$(sha256sum "$tmp/$asset")
    else got=$(shasum -a 256 "$tmp/$asset"); fi
    # fail closed: no matching line, or a different hash, stops here
-   [ -n "$want" ] && [ "$want" = "${got%% *}" ] || exit 1
+   [ -n "$want" ] && [ "$want" = "${got%% *}" ] ||
+     { echo "checksum mismatch or not listed: $asset" >&2; exit 1; }
    # refuse an archive that would write outside the target
    tar -tf "$tmp/$asset" | grep -E '(^/|(^|/)\.\.(/|$))' && exit 1
    tar -C "$dest" --no-same-owner -xzf "$tmp/$asset"
-   # replace only a link this skill made, one into <prefix>/<tool>-*; any
+   # replace only a link this skill made, one into $prefix/<tool>-*; any
    # other file or link of that name stays, and the run stops
-   link="<prefix>/bin/<tool>"
+   link="$prefix/bin/<tool>"
    if [ -e "$link" ] || [ -L "$link" ]; then
      case "$(readlink "$link" || true)" in
-       "<prefix>/<tool>-"*) ;;
+       "$prefix/<tool>-"*) ;;
        *) echo "not installed by this skill: $link" >&2; exit 1 ;;
      esac
    fi
@@ -180,8 +184,7 @@ only, see above).
    to reach the network. Report pass or fail with the output tail. A
    failing test is a finding about the repo, not something to fix here:
    do not edit the repo's code or its pins. Report, without acting on it,
-   anything the
-   package manager flags (for example an audit warning) and anything the
+   anything the package manager flags (for example an audit warning) and anything the
    build leaves in the checkout; confirm it is ignored by the repo's
    `.gitignore` with `git status`.
 
@@ -201,14 +204,18 @@ only, see above).
 
    | Tool | Version | Pinned by | Source | Checksum | State |
    |------|---------|-----------|--------|----------|-------|
-   | go | 1.xx.y | go.mod:3 | <official URL> | sha256:… (verified) | ✅ |
-   | node | 2x.y.z | .nvmrc:1 | <official URL> | sha256:… (verified) | ✅ |
+   | go | 1.xx.y | go.mod:3 | <official URL> | sha256:… (same-origin checksum) | ✅ |
+   | node | 2x.y.z | .nvmrc:1 | <official URL> | sha256:… (same-origin checksum) | ✅ |
    | <tool> | – | not pinned | – | – | ⚠️ proposed <v>: <reason> |
 
    Proofs: `go version` → …; `node --version` → …
    Build/test: `<command>` → pass | fail (<tail of output>)
    Not done: <anything skipped, and why>
    ```
+
+   The Checksum column says what was checked: same-origin checksum,
+   signature, module checksum database or lockfile — never a bare
+   "verified".
 
 **Guardrails**
 

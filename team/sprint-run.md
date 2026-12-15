@@ -248,6 +248,8 @@ never carried into another run or inferred from an earlier one.
    - the reviewer or the judge escalated to a human (security-sensitive,
      a design-doc disagreement, "not sure this is right")
    - `--reviews` is used up and a verified BLOCKING item is still open
+   - every BLOCKING item in the judgment is under **For a person** — park
+     the issue with the judgment linked, and dispatch no fix
 
    **c. Review what has a new head.** Spawn a reviewer under
    `--reviewer-model`, in a fresh context and its own worktree, with

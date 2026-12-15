@@ -61,6 +61,13 @@ short. A PR that says "ran `/architect-design` on a Rust project, the
 sanctioned-languages section handled it like this" is worth ten that only
 argue about wording.
 
+A change that claims to change no behaviour (a tidy, a dedupe) also shows
+`python3 tools/rules_inventory.py diff origin/main`: it lists every
+never / must / only-if / confirm sentence that is no longer there word for
+word, and each one has to be found, reworded, where it still binds. The
+tools have their own tests (`python3 -I tools/rules_inventory_test.py`),
+as does the reviewer's skip gate (`python3 -I reviewer/gate_test.py`).
+
 ## Submitting
 
 1. Fork and branch.

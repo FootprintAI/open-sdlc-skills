@@ -356,7 +356,8 @@ description, notes, discussions — changed after the note's read time.
    the released version, whether the steps are runnable, and the release
    verification ticket the PR names with the row found on it (`#61, row
    #41 / PR #45`) — or "none">
-   **Escalated to a human:** <the question they must answer — or "no">
+   **Escalated to a human:** <security | design | unsure> — <the question
+   they must answer>; or "no"
    **Docs impact:** <user-facing surface changed, and the page/issue that
    covers it — or "none">
    **Read beyond the diff:** `path`, `path` — or "none" (one plain repo
@@ -435,10 +436,12 @@ checks, the tests, the re-review. What changes is the posting:
 - step 5's approve, request changes and escalate bullets are skipped; the
   closing line reads "Reviewed PR #N: findings only; proposed blocking:
   <count>"
-- **an escalation still binds.** `**Escalated to a human:** yes` names
-  the question; it is a finding the judge must settle, and an escalated
-  PR is never approved while it stands (`/reviewer-judge` classes it
-  NEEDS_VERIFICATION, material, and escalates)
+- **an escalation still binds.** `**Escalated to a human:**` names its
+  kind (`security`, `design` or `unsure`) and the question. The judge
+  never clears `security` or `unsure`, and clears `design` only with
+  evidence it states in its judgment; until then the PR is not approved
+  (`/reviewer-judge` classes it NEEDS_VERIFICATION, material, and
+  escalates)
 - a review with nothing to report posts the same record, with "no
   findings" under the headings; a judge still issues the verdict
 

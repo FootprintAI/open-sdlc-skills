@@ -55,9 +55,13 @@ context, not the reviewer's.
    later one reports resolved is checked once, cheaply, on this head (a
    read or a run), not taken on the later reviewer's word and not
    re-investigated; the answers go in one DISMISSED row, "already
-   handled". A reviewer's **Escalated to a human: yes** is a finding too:
-   give it an id and class it NEEDS_VERIFICATION (material) unless you
-   show with evidence that the concern is wrong — a reviewer's escalation
+   handled". A reviewer's **Escalated to a human: yes — <kind> — <question>**
+   is a finding too: give it an id and class it NEEDS_VERIFICATION
+   (material). Kind `security` or `unsure` is never cleared by the judge:
+   it stays escalated, and the judge may only add evidence. Kind `design`
+   (a disagreement with the design doc) the judge may clear by quoting
+   the doc and the diff in the evidence cell, and says so in the
+   judgment, so a person can see what was cleared and why. An escalation
    is never dropped as a preference
 
 2. **Deduplicate and settle disagreements** — findings with the same
@@ -89,7 +93,11 @@ context, not the reviewer's.
    | **NON_BLOCKING** | Verified, but not blocking: a real improvement, scope, a should-fix, a nit. Listed, never sent back |
    | **DISMISSED** | Speculative; no evidence; a preference; a duplicate; contradicted by the code or by running it; outside this PR's scope; already handled. Say which |
    | **NEEDS_VERIFICATION** | Plausible, and not settled with what the judge can run here. Name what would settle it and who has it |
-| **RESOLVED** | Fix round only: a BLOCKING item of the earlier judgment, verified fixed on this head. It is not a new finding and is not the judge overruling anyone |
+| **RESOLVED** | Fix round only: an earlier BLOCKING or NON_BLOCKING item, verified fixed on this head. It is not a new finding and is not the judge overruling anyone |
+
+   A reviewer's proposed severity is advice either way: lower it when
+   verification shows less, raise it when it shows a dead end or a broken
+   written rule, and say which in the Why cell.
 
    A NEEDS_VERIFICATION on a material security or correctness concern is
    **escalated**, not dismissed and not guessed at. One that only a live
@@ -104,7 +112,8 @@ context, not the reviewer's.
      blocking item an author agent cannot resolve — it needs a live
      environment, a credential, or a decision — goes under **For a
      person** instead: it names who and what, and is not dispatched as a
-     fix
+     fix. So is a choice between two written rules, or any item that needs
+     a human's decision rather than a fix; it says whether it holds the PR
    - A material NEEDS_VERIFICATION alongside BLOCKING items is not lost:
      the verdict stays `request changes`, with a **Then** line naming the
      escalation that follows once the blockers are fixed, so a reader of
@@ -142,16 +151,22 @@ context, not the reviewer's.
    Then:
    - for each BLOCKING item of that judgment: **RESOLVED** on this head,
      with the line or the run that shows it, or still open (same id)
+   - an earlier NEEDS_VERIFICATION or escalation: still open unless the
+     delta or the PR body settles it; a `security` or `unsure` escalation
+     stays escalated whatever the delta shows
    - earlier NON_BLOCKING items: carried forward in one line, unless the
-     delta touches them
+     delta touches them (RESOLVED if the fix addressed them)
    - scan the delta for **material new risk**: a security-sensitive hunk,
      a new dependency or workflow, a change to a public contract beyond
-     the fix, a test weakened. Only if it finds one, say `needs review`
+     the fix, a script, gate or enforced rule changed, a test weakened. Only
+     if it finds one, say `needs review`
      and ask for a `/reviewer-pr` round limited to that risk; otherwise
      judge as in step 5
 
-7. **Post the judgment** on the PR, the way `/reviewer-pr` step 4 posts a
-   review (a comment review where the tracker refuses a verdict from the
+7. **Post the judgment** on the PR. Re-read the head just before: if it
+   moved since you gathered, do not post a judgment on a head that is no
+   longer current; start again from step 6 on the new one. Post the way
+   `/reviewer-pr` step 4 posts a review (a comment review where the tracker refuses a verdict from the
    author's own account; its `**Verdict:**` line is then the verdict of
    record):
 
@@ -163,6 +178,8 @@ context, not the reviewer's.
    **Judged:** `<full head sha>` · judgment <N> · <who>-<model>
    **CI on the head:** <required checks and their state, or "none"
    when the head reports no check and no rule requires one>
+   **Counts:** <findings received> → <rows> (<merged / split / dismissed>)
+   **Not verified:** <what was not run or reproduced, or "nothing">
 
    | Id | Class | Evidence | Why |
    |----|-------|----------|-----|

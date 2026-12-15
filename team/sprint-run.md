@@ -51,9 +51,11 @@ or a bare `57`, resolved in step 1. Mode `plan` (`/team-sprint-run plan
 writes nothing. Options: `--repo owner/name`, `--max N` implementations
 running at once (default 2), `--rounds N` fix rounds per PR (default 3),
 `--reviewers N` reviewers per new head (default 1), `--reviews N`
-reviewer rounds per PR — the first, plus any a judge asks for on new
-risk (default 2; with `--no-judge` only the first applies), `--reviewer-model <m>` and `--judge-model <m>`
-(default `fable` for both; the skills name no model), `--ci-wait <dur>`
+reviewer rounds per PR (default 2): with a judge, the first plus any it
+asks for on new risk; with `--no-judge`, every review of a fixed head,
+so a second round is the re-review after the first fix. `--reviewer-model
+<m>` and `--judge-model <m>` (default `fable` for both; the skills name
+no model), `--ci-wait <dur>`
 longest wait on one head's checks (default 30m), `--phase 1` to leave
 Phase 2 alone, `--no-merge` to stop each PR at *ready to land*,
 `--no-close` to leave the umbrella open, `--no-judge` to run without a
@@ -215,7 +217,8 @@ never carried into another run or inferred from an earlier one.
    this run except its fix — implementing and reviewing continue.
 
    - *Human lands* path, `--no-merge`, or a held PR: comment once on the
-     PR — `Ready to land at <sha>: approved by <who>-fable, CI green` —
+     PR — `Ready to land at <sha>: approved by <who>-fable (the judgment; with
+     `--no-judge`, the review), CI green` —
      and move on. Dependents stack on its branch
    - **The merge is refused by the runtime** — a permission prompt
      declined, a policy that will not let an agent merge without a human

@@ -192,7 +192,7 @@ a repo (`--repo owner/name`) or a specific sprint umbrella
    | # | Type | Owner | Age | Next action |
    |---|------|-------|-----|-------------|
    | #14 | Review starvation | reviewer | 3d | `/reviewer-pr 31` |
-   | #15 | Missing decision | architect | 3d | answer on #1821: "null `owner` rows — skip, fail, or backfill?" (default: fail loudly) |
+   | #15 | Missing decision | architect | 3d | answer on #57: "null `owner` rows — skip, fail, or backfill?" (default: fail loudly) |
    | — | Broken CI on main | devops | 1d | blocks all merges |
    | `v1.3.0` | Verification backlog | devops | 3d since tag | one dev deploy of the tag clears its rows (#12, #15) |
 

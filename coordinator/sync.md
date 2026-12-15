@@ -59,9 +59,10 @@ called stale; default 3).
   sprint scoped it, and the post-release pass is one per tag per repo,
   never one per sprint
 - **A cross-repo dependency is an open question until it is satisfied.**
-  "Needs OSS release ≥ vX with PR #N" is answered by a release existing
-  and containing that commit, not by hoping. Until then the dependent
-  rows are ❓ on the umbrella, and the cycle's gate sees them
+  "Needs the other repo's release ≥ vX with PR #N" is answered by a
+  release existing and containing that commit, not by hoping. Until then
+  the dependent rows are ❓ on the umbrella, and the cycle's gate sees
+  them
 - **Reconcile writes; the digest reads; advancing is opt-in.** Fixing an
   umbrella to match evidence is always in scope. Starting work is not,
   unless `--advance` was passed — and even then only automated steps,
@@ -72,7 +73,7 @@ called stale; default 3).
 1. **Active / parked / stale, per repo.** For each repo with more than
    one open umbrella: the hub issue's **Portfolio order** names which is
    active. If it names none, that is the first item in the human bucket
-   — "which of #1781, #1809, #1821 is active? the rest are parked or
+   — "which of #31, #44, #57 is active? the rest are parked or
    closed" — and nothing in that repo is advanced until it is answered.
    An umbrella with no PR, commit, deploy, results or question activity
    for `--stale` days and nothing in flight is **stale**: propose
@@ -188,26 +189,26 @@ called stale; default 3).
    **Waiting on you** (answer here or on the linked issue; oldest × most-blocking first)
    | # | Project | Item | Default | Age | Unblocks |
    |---|---------|------|---------|-----|----------|
-   | 1 | cloud #1821 | Wire OSS driver + GitHub App on dev (#1844) — credentials into the owning daemon's store | — | 1d | 4 verification rows, the W40 gate |
-   | 2 | cloud | Which of #1781 #1809 #1821 is active? | #1821 (newest, most in flight) | — | advancing anything in cloud |
-   | 3 | agent-skills | merge PR #34 | — | 3h | pinning the clarification gate |
-   | 4 | cloud #1821 | Q: null `owner` rows — skip, fail, backfill? | fail loudly | 3d 🕒 | #15 |
+   | 1 | api #57 | Add the payment sandbox keys on dev (#59) — credentials into the service's secret store | — | 1d | 4 verification rows, the W40 gate |
+   | 2 | api | Which of #31 #44 #57 is active? | #57 (newest, most in flight) | — | advancing anything in api |
+   | 3 | docs | merge PR #34 | — | 3h | pinning the clarification gate |
+   | 4 | api #57 | Q: null `owner` rows — skip, fail, backfill? | fail loudly | 3d 🕒 | #15 |
 
    **Runs on its own once the above clears**
    | Project | Stage | Next step | Needs |
    |---------|-------|-----------|-------|
-   | cloud #1821 | 6 Deploy | `/team-sprint-cycle deploy --repo FootprintAI/Containarium-cloud` | item 1; backend ≥ OSS v0.90.1 (contains #2036/#2038 ✅) |
-   | oss #2055 | 4 Build 3/5 | `/team-sprint-cycle --repo FootprintAI/Containarium` | gate open ✅ |
+   | api #57 | 6 Deploy | `/team-sprint-cycle deploy --repo acme/api` | item 1; `acme/web` ≥ v2.4.1 (contains #18/#19 ✅) |
+   | web #23 | 4 Build 3/5 | `/team-sprint-cycle --repo acme/web` | gate open ✅ |
 
    **Stalled**
    | Project | Item | Type | Owner | Age |
    |---------|------|------|-------|-----|
-   | cloud #1265 | staging KMS project + key | External dependency | devops | 39d |
+   | api #9 | staging KMS project + key | External dependency | devops | 39d |
 
-   **Shipped, awaiting verification:** cloud `v1.3.0` ticket #61 — 3 ⏳ (sprint #1821; dev deploy of the tag), 1 🔍 on `abc1234` (no sprint; next pass); cloud next ticket #64 — 2 rows, opened 9d ago (waiting for a cut); none overdue
-   **Stale umbrellas (propose close/carry):** cloud #1467 (W36, 21d), #1392 (W37, 20d) …
-   **Reconciled this run:** #1821 — 2 question rows ✅ (answers on #14, #15); #1809 — 3 boxes ticked (PRs merged 09-25)
-   **Portfolio order:** 1 cloud #1821 · 2 oss #2055 · 3 agent-skills — (unchanged | proposed: …)
+   **Shipped, awaiting verification:** api `v1.3.0` ticket #61 — 3 ⏳ (sprint #57; dev deploy of the tag), 1 🔍 on `abc1234` (no sprint; next pass); api next ticket #64 — 2 rows, opened 9d ago (waiting for a cut); none overdue
+   **Stale umbrellas (propose close/carry):** api #26 (W36, 21d), #28 (W37, 20d) …
+   **Reconciled this run:** #57 — 2 question rows ✅ (answers on #14, #15); #44 — 3 boxes ticked (PRs merged 09-25)
+   **Portfolio order:** 1 api #57 · 2 web #23 · 3 docs — (unchanged | proposed: …)
    **WIP:** 3 implementations in flight across 2 repos (cap 4)
    ```
 
@@ -234,7 +235,7 @@ called stale; default 3).
    > "Portfolio sync for <org>: 3 open umbrellas across 2 repos (1 active
    > per repo after ranking; 2 stale proposed for close). Waiting on you:
    > 4 items — 1 credential, 1 ranking, 1 merge, 1 question (3d,
-   > escalated). Runs on its own once cleared: cloud deploy, oss build.
+   > escalated). Runs on its own once cleared: api deploy, web build.
    > Reconciled: 5 rows on 2 umbrellas. Digest: <hub link>."
 
    The human should be able to read only the "Waiting on you" table and

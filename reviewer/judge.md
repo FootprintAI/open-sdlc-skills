@@ -104,8 +104,9 @@ context, not the reviewer's.
    - None of BLOCKING, but a material NEEDS_VERIFICATION → `escalate`,
      with the question a human must answer
    - Otherwise → `approve` the current revision. NON_BLOCKING items are
-     listed as not holding it; a [should] becomes a follow-up issue (the
-     reviewer's rule in `/team-sprint-run` step 5c), a nit is dropped
+     listed as not holding it; a [should] becomes a follow-up issue
+     (filed by the reviewer, per `/team-sprint-run` step 5c), a nit is
+     dropped
 
    **The judgment is where the loop stops.** It ends the review when it
    approves or escalates. With BLOCKING items it ends it when the
@@ -117,10 +118,9 @@ context, not the reviewer's.
    risk, never because findings might remain.
 
    Approval is a verdict on the revision. It does not make red required
-   CI green, satisfy branch protection, or stand in for a human approval a
-   policy asks for (`_shared/merge-policy.md` tiers where a repo has them):
-   the judgment states the CI result on the head, and landing stays
-   `/merge-steward`'s.
+   CI green, satisfy branch protection, or stand in for a human approval
+   that any merge policy the repo has asks for: the judgment states the
+   CI result on the head, and landing stays `/merge-steward`'s.
 
 6. **After a fix** — a judgment already exists on an earlier head. Do not
    review the PR again. Read what changed since (the delta under
@@ -129,8 +129,10 @@ context, not the reviewer's.
      the line or the run that shows it, or still open (same id)
    - scan the delta for **material new risk**: a security-sensitive hunk,
      a new dependency or workflow, a change to a public contract beyond
-     the fix, a test weakened. Only if it finds one, say `needs review`
-     and ask for a `/reviewer-pr` round limited to that risk; otherwise
+     the fix, a test weakened. Only if it finds one, the verdict is
+     `request changes` and its **Then** line asks for a `/reviewer-pr`
+     round limited to that risk (nothing is dispatched as a fix for it;
+     a BLOCKING item still open stays under **Send back**); otherwise
      judge as in step 5
 
 7. **Post the judgment** on the PR, the way `/reviewer-pr` step 4 posts a
@@ -142,7 +144,8 @@ context, not the reviewer's.
    ## Judgment
 
    **Verdict:** approve | request changes | escalate
-   **Then:** <escalation that follows the fixes, or "none">
+   **Then:** <escalation that follows the fixes, a `/reviewer-pr` round
+   limited to <the new risk> (step 6), or "none">
    **Judged:** `<full head sha>` · judgment <N> · <who>-<model>
    **CI on the head:** <required checks and their state, or "none"
    when the head reports no check and no rule requires one>

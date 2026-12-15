@@ -141,8 +141,8 @@ never carried into another run or inferred from an earlier one.
      If not, that is a gate question — never a silent review under
      another model (`_shared/runtime.md`)
    - Each member's `model:*` and `runtime:*` labels. An unrouted member
-     is routed now, by `/team-sprint-cycle`'s rubric (its step 2), with
-     the rationale comment
+     is routed now, by `/team-sprint-cycle`'s **Model routing rubric**
+     section, with the rationale comment
 
 3. **Rebuild the board from evidence**
 
@@ -157,6 +157,7 @@ never carried into another run or inferred from an earlier one.
    | Closed with no merged PR | none — **closed by hand**; named as such in the summary, never reported as landed |
    | `needs-decision`, or a ❓ row | **parked: question** (step 4 or 7) |
    | Open PR, approved on its head, CI green on that head | land (5a) |
+   | Open PR, a judgment of *request changes* on its head whose **Then** line asks for a `/reviewer-pr` round (material new risk), and no review on that head newer than the judgment | review (5c), limited to that risk; then the judge again |
    | Open PR, CI red on its head, or a judgment of *request changes* on its head | fix round (5b) |
    | Open PR, reviewer verdict *request changes* on its head, not yet judged | judge (5c) |
    | Open PR, no verdict on its head | review (5c) — after a push, a re-review from the last review record |
@@ -278,7 +279,9 @@ never carried into another run or inferred from an earlier one.
    verdict of record on that head**. After the engineer's fix the next
    pass runs the judge again (not the reviewer): it checks the BLOCKING
    items against the new lines, and asks for a `/reviewer-pr` round only
-   when those lines bring material new risk. So a PR takes one review,
+   when those lines bring material new risk — a judgment of *request
+   changes* whose **Then** line names that round, which is a review to
+   spawn, not a fix to dispatch. So a PR takes one review,
    one judgment, and one fix-and-judge round per verified blocker, not a
    full review per push. `--rounds` bounds the fixes and `--reviews` the
    reviewer rounds; the judgment ends the loop when it approves,
